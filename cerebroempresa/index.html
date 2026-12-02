@@ -1366,12 +1366,81 @@ function makeEntity(spec) {
 }
 
 /* pergunta ao cérebro: data, pessoa, lugar e assunto */
+/* busca por palavras: radicais, sinônimos do vocabulário da empresa e ajuda das conexões */
+const SYN = [
+  ['titularidade', 'titular', 'cnpj', 'troca', 'trocar', 'transferencia'],
+  ['contasim', 'conta sim', 'individualizacao', 'medicao individual'],
+  ['central', 'tanque', 'abrigo', 'recipiente', 'botijao', 'cilindro'],
+  ['afastamento', 'distancia', 'recuo', 'seguranca'],
+  ['norma', 'nbr', 'npt', 'regra', 'exigencia', 'legislacao'],
+  ['regulador', 'pressao', 'estagio'],
+  ['medidor', 'medicao', 'leitura', 'hidrometro'],
+  ['isometrico', 'desenho', 'projeto', 'rede', 'tubulacao', 'bitola'],
+  ['documento', 'documentacao', 'papel', 'exigido', 'checklist'],
+  ['preco', 'renegociacao', 'reajuste', 'valor', 'desconto'],
+  ['condominio', 'predio', 'sindico', 'morador'],
+  ['industria', 'industrial', 'comercio', 'empresa', 'empresarial', 'servico'],
+  ['mangueira', 'abastecimento', 'caminhao', 'granel'],
+  ['aprovacao', 'aprovar', 'aprova', 'gerente', 'supervisor'],
+  ['endereco', 'mudanca', 'mudar', 'local'],
+  ['redimensionar', 'redimensionamento', 'dimensionar', 'dimensionamento', 'ampliar'],
+  ['ocorrencia', 'oc', 'ci', 'chamado', 'comunicacao interna'],
+  ['contrato', 'aditamento', 'aditivo', 'assinatura', 'comodato'],
+  ['gas', 'glp', 'consigaz']
+];
+function stemT(t) {
+  t = norm(t);
+  if (t.length > 6) t = t.replace(/(coes|cao|mente|ando|endo|indo|ados|adas|ado|ada|ais|eis|es|s)$/, '');
+  else if (t.length > 4) t = t.replace(/s$/, '');
+  return t;
+}
+function expandTerms(qt, nv) {
+  const base = qt.map(stemT), syn = new Set();
+  const nvc = nv.replace(/conta\s+sim/g, 'contasim');
+  SYN.forEach(g => {
+    const hit = g.some(w => { const s = stemT(w.replace(/\s+/g, '')); return base.some(b => b === s || (b.length >= 4 && s.startsWith(b)) || (s.length >= 4 && b.startsWith(s))) || (w.indexOf(' ') > 0 && nvc.includes(w)) || (w === 'contasim' && nvc.includes('contasim')); });
+    if (hit) g.forEach(w => { const s = stemT(w.replace(/\s+/g, '')); if (s.length >= 2 && base.indexOf(s) < 0) syn.add(s); });
+  });
+  return { base: base, syn: Array.from(syn) };
+}
+const hayCache = new Map();
+function hayOf(n) {
+  const key = n.id + '|' + (n.rev || '') + '|' + n.title.length + '|' + (n.body || '').length + '|' + n.steps.length;
+  let h = hayCache.get(n.id);
+  if (!h || h.k !== key) {
+    h = { k: key, t: norm(n.title).replace(/\s+/g, ' '), b: norm([n.body, n.why].join(' ')).replace(/conta\s+sim/g, 'contasim'), s: norm(n.steps.map(stepFull).join(' ')).replace(/conta\s+sim/g, 'contasim'), c: norm(CATS[n.cat].name) };
+    h.t2 = h.t.replace(/conta\s+sim/g, 'contasim');
+    hayCache.set(n.id, h);
+  }
+  return h;
+}
+function scoreNote(n, ex) {
+  const h = hayOf(n); let s = 0, mt = 0, syn = 0;
+  ex.base.forEach(t => {
+    let p = 0;
+    if (h.t2.includes(t)) p += 4;
+    if (h.s.includes(t)) p += 2.5;
+    if (h.b.includes(t)) p += 2;
+    if (h.c.includes(t)) p += 1;
+    if (p) { mt++; s += p; }
+  });
+  ex.syn.forEach(t => {
+    let p = 0;
+    if (h.t2.includes(t)) p += 1.5;
+    if (h.s.includes(t)) p += 1;
+    if (h.b.includes(t)) p += .7;
+    if (p) { syn++; s += Math.min(p, 2); }
+  });
+  return { s: s, mt: mt, syn: syn };
+}
+
 function ask(v) {
   const nv = norm(v);
   const dq = queryDate(nv);
   const how = /\b(como|passo a passo|tutorial|procedimento|processo)\b/.test(nv);
   const ents = notes.filter(n => CATS[n.cat].ent && hasWord(nv, norm(n.title)));
   const qt = nv.split(/[^a-z0-9]+/).filter(t => t.length >= 3 && !STOP.has(t) && !QSTOP.has(t) && !MONTHSET.has(t) && !/^\d+$/.test(t));
+  const exq = expandTerms(qt, nv);
   const scope = new Set();
   ents.forEach(e => { scope.add(e.id); descendants(e).forEach(d => scope.add(d.id)); });
   const res = [];
@@ -1386,15 +1455,22 @@ function ask(v) {
         s += hit;
       }
       if (qt.length) {
-        const hay = norm([n.title, n.body, n.why, n.steps.map(stepFull).join(' '), CATS[n.cat].name].join(' ')), th = norm(n.title);
-        let mt = 0;
-        qt.forEach(t => { if (hay.includes(t) || (t.length > 5 && hay.includes(t.slice(0, t.length - 2)))) { mt++; s += th.includes(t) ? 3 : 2; } });
-        if (!dq && !ents.length && mt === 0) return;
-        if (mt === qt.length) s += 3;
+        const sc = scoreNote(n, exq);
+        if (!dq && !ents.length && sc.mt === 0 && sc.syn === 0) return;
+        s += sc.s;
+        if (sc.mt === qt.length) s += 3;
       }
       if (how && n.steps.length) s += 2;
       res.push({ n: n, s: s });
     });
+  }
+  if (!dq && qt.length) {
+    const top = res.slice().sort((a, b) => b.s - a.s).slice(0, 6), byId = new Map(res.map(r => [r.n.id, r]));
+    top.forEach(r => r.n.links.forEach((_, k) => {
+      const m = noteById[k]; if (!m || isHidden(m)) return;
+      const ex = byId.get(k);
+      if (ex) ex.s += 1.2; else { const o = { n: m, s: 1.4 }; byId.set(k, o); res.push(o); }
+    }));
   }
   if (dq) res.sort((a, b) => (rangeOf(a.n.date)[0] - rangeOf(b.n.date)[0]) || (a.n.time < b.n.time ? -1 : a.n.time > b.n.time ? 1 : 0));
   else res.sort((a, b) => b.s - a.s);
@@ -2739,5 +2815,4 @@ cloudInit();
 })();
 </script>
 
-</body>
-</html>
+</body></html>
