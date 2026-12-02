@@ -840,7 +840,21 @@ const ambEdges = [], linkEdges = [];
 })();
 
 /* ---------- notas ---------- */
-const notes = [], noteById = {}, dirty = new Set();
+const pending = new Set();
+class DirtySet extends Set { add(id) { pending.add(id); return super.add(id); } delete(id) { pending.delete(id); return super.delete(id); } mark(id) { return super.add(id); } }
+const notes = [], noteById = {}, dirty = new DirtySet();
+/* grade espacial para achar vizinhos rápido (muitas notas) */
+const OCC = new Map(), OCS = .15;
+const occKey = (x, y, z) => Math.floor(x / OCS) + ',' + Math.floor(y / OCS) + ',' + Math.floor(z / OCS);
+function occAdd(p) { const k = occKey(p.x, p.y, p.z); (OCC.get(k) || OCC.set(k, []).get(k)).push(p); }
+function occNear(x, y, z) {
+  const cx = Math.floor(x / OCS), cy = Math.floor(y / OCS), cz = Math.floor(z / OCS);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+    const a = OCC.get((cx + i) + ',' + (cy + j) + ',' + (cz + k)); if (!a) continue;
+    for (const p of a) if ((x - p.x) ** 2 + (y - p.y) ** 2 + (z - p.z) ** 2 < .02) return true;
+  }
+  return false;
+}
 function pickNode(cat, idx) {
   const c = REGION[cat].slice();
   if (MIRROR.has(cat) && idx % 2) c[0] = -c[0];
@@ -848,13 +862,12 @@ function pickNode(cat, idx) {
   let best = null, bd = 1e9;
   for (const n of nodes) {
     if (n.note) continue;
-    let near = false;
-    for (const m of notes) { if ((n.x - m.node.x) ** 2 + (n.y - m.node.y) ** 2 + (n.z - m.node.z) ** 2 < .02) { near = true; break; } }
-    if (near) continue;
+    if (occNear(n.x, n.y, n.z)) continue;
     const d = (n.x - j[0]) ** 2 + (n.y - j[1]) ** 2 + (n.z - j[2]) ** 2;
     if (d < bd) { bd = d; best = n; }
   }
   if (!best) best = addNodeAt(j[0], j[1], j[2]);
+  occAdd(best);
   return best;
 }
 function index(n) {
@@ -919,7 +932,9 @@ function save() {
       id: n.id, cat: n.cat, title: n.title, body: n.body, why: n.why, steps: n.steps, date: n.date, time: n.time, reg: n.reg, parent: n.parent,
       user: n.user, links: Array.from(n.links.entries())
     }));
-    localStorage.setItem(STORE, JSON.stringify(out));
+    try { localStorage.setItem(STORE, JSON.stringify(out)); }
+    catch (e1) { /* cache cheio: guarda só o que não veio do Drive (o resto fica na nuvem) */
+      localStorage.setItem(STORE, JSON.stringify(out.filter(o => !/^g-/.test(o.id) || pending.has(o.id)))); }
   } catch (e) { /* sem armazenamento */ }
   schedulePush();
 }
@@ -947,7 +962,7 @@ async function push() {
   if (!cloud.on) return;
   try {
     cloud.state = 'sync'; renderStatus();
-    const uid = cloud.user.id, now = new Date().toISOString(), dn = notes.filter(n => dirty.has(n.id));
+    const uid = cloud.user.id, now = new Date().toISOString(), dn = notes.filter(n => pending.has(n.id));
     const rows = dn.map(n => ({ user_id: uid, id: n.id, cat: n.cat, title: n.title, body: n.body, why: n.why, steps: n.steps, date: n.date, time: n.time, reg: n.reg, parent: n.parent, updated_at: now }));
     for (let i = 0; i < rows.length; i += 200) { const r = await cloud.sb.from('cb_notes').upsert(rows.slice(i, i + 200), { onConflict: 'user_id,id' }); if (r.error) throw r.error; }
     const seen = new Set(), lr = [];
@@ -959,6 +974,7 @@ async function push() {
     for (let i = 0; i < lr.length; i += 300) { const r = await cloud.sb.from('cb_links').upsert(lr.slice(i, i + 300), { onConflict: 'user_id,a,b' }); if (r.error) throw r.error; }
     const pr = await cloud.sb.from('cb_prefs').upsert({ user_id: uid, checks: checks, reviewed: reviewed, updated_at: now }, { onConflict: 'user_id' });
     if (pr.error) throw pr.error;
+    dn.forEach(n => pending.delete(n.id));
     cloud.state = 'ok';
   } catch (e) { cloud.state = 'erro'; cloud.msg = (e && e.message) || ''; }
   renderStatus();
@@ -970,7 +986,7 @@ async function pull() {
     const m = noteById[o.id];
     if (m) { m.title = o.title; m.body = o.body; m.why = o.why; m.steps = o.steps || []; m.date = o.date; m.time = o.time; index(m); }
     else addNote({ id: o.id, cat: CATS[o.cat] ? o.cat : 'eu', title: o.title, body: o.body, why: o.why, steps: o.steps || [], date: o.date, time: o.time, reg: o.reg, parent: o.parent, user: true }, notes.length);
-    dirty.add(o.id);
+    dirty.mark(o.id); pending.delete(o.id);
   });
   (l.data || []).forEach(r => { if (noteById[r.a] && noteById[r.b]) link(noteById[r.a], noteById[r.b], r.reason); });
   if (p && p.data) { Object.assign(checks, p.data.checks || {}); Object.assign(reviewed, p.data.reviewed || {}); }
