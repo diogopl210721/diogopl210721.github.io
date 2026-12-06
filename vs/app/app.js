@@ -1,5 +1,5 @@
 "use strict";
-const APP_VER="202612061324";
+const APP_VER="202612061333";
 /* ===== Análise automática de pacotes de multitrack ===== */
 const KIND_RULES=[
   ["click",/click|clique|metr[oô]nomo|metronome/i],
@@ -1623,13 +1623,11 @@ const DRUMS=[
   {id:"tomlo",l:"Tom grave",c:"#8c96ff"},{id:"tomhi",l:"Tom agudo",c:"#5aa9ff"},{id:"crash",l:"Prato",c:"#f4e25c"},{id:"swell",l:"Swell",c:"#b58cff"},
   {id:"boom",l:"Impacto",c:"#ff5f7e"},{id:"riser",l:"Subida",c:"#ff7cc8"},{id:"drop",l:"Sub drop",c:"#3fd0a8"},{id:"rev",l:"Reverso",c:"#9aa3b5"}];
 function drumCfg(){const st=S.settings;if(!st.drums||typeof st.drums!=="object")st.drums={vol:1,pads:{}};if(!st.drums.pads)st.drums.pads={};if(!st.drums.v2){st.drums.v2=1;if(st.drums.vol<1)st.drums.vol=1}return st.drums}
-function drumBus(){const c=E.ctx;if(!E.drumGain){/* bateria com impacto: ganho alto + saturação suave + compressor rápido (o limitador geral segura o pico) */
-    E.drumGain=c.createGain();E.drumDrive=c.createGain();E.drumDrive.gain.value=1.1;const sh=c.createWaveShaper(),n=2048,cv=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;cv[i]=Math.tanh(x*1.3)/Math.tanh(1.3)}sh.curve=cv;sh.oversample="2x";
-    const cp=c.createDynamicsCompressor();cp.threshold.value=-12;cp.knee.value=8;cp.ratio.value=2.5;cp.attack.value=0.004;cp.release.value=0.12;
-    E.drumOut=c.createGain();E.drumOut.gain.value=1.15;E.drumPan=c.createStereoPanner();
-    E.drumGain.connect(E.drumDrive).connect(sh).connect(cp).connect(E.drumOut).connect(E.drumPan).connect(E.master);
-    E.drumSend=c.createGain();E.drumSend.gain.value=0.18;E.drumGain.connect(E.drumSend);if(E.padConv)E.drumSend.connect(E.padConv);
-    E.kitIn=c.createGain();const kc=c.createDynamicsCompressor();kc.threshold.value=-10;kc.knee.value=4;kc.ratio.value=3;kc.attack.value=0.006;kc.release.value=0.15;E.kitIn.connect(kc).connect(E.drumOut)}
+function drumBus(){const c=E.ctx;if(!E.drumGain){/* cadeia linear (sem saturação nem compressor): o volume de cada pad fica igual, e o limitador geral só segura picos */
+    E.drumGain=c.createGain();E.drumDrive=E.drumGain;E.drumOut=c.createGain();E.drumOut.gain.value=1;E.drumPan=c.createStereoPanner();
+    E.drumGain.connect(E.drumOut).connect(E.drumPan).connect(E.master);
+    E.drumSend=c.createGain();E.drumSend.gain.value=0.12;E.drumGain.connect(E.drumSend);if(E.padConv)E.drumSend.connect(E.padConv);
+    E.kitIn=c.createGain();E.kitIn.connect(E.drumOut)}
   E.drumGain.gain.value=drumCfg().vol;E.drumPan.pan.value=S.settings.iem?1:0;return E.drumGain}
 const drumCache=new Map();
 /* kit gravado (CC0: Virtuosity Drums, Versilian Studios + Karoryfer; TR-808 Fischer; body percussion) com tratamento de palco */
@@ -1649,8 +1647,8 @@ function kitPlay(b,vel,i){const c=E.ctx;drumBus();const s=c.createBufferSource()
   s.connect(f).connect(g).connect(E.kitIn);if(LOW_IDS.has(id))lowEnh(g,E.kitIn,0.18);s.start()}
 async function drumBuffer(i){const k="drum_"+i;if(drumCache.has(k))return drumCache.get(k);const blob=await idb("stems","readonly",s=>s.get(k));if(!blob||blob===true)return null;
   const b=await decodeBlob(blob,E.SR);drumCache.set(k,b);while(drumCache.size>12)drumCache.delete(drumCache.keys().next().value);return b}
-const DRUM_TRIM={kick:1.51,snare:2.52,hat:4.5,tomdry:1.5,tomlo:1.62,tomhi:1.0,crash:0.38,swell:0.47,boom:0.97,riser:0.86,drop:0.53,rev:0.46};  /* eletrônico: mesma sensação de volume */
-const KIT_TRIM={kick:2.4,snare:3.0,hat:5.5,tomdry:2.9,tomlo:2.6,tomhi:1.27,crash:1.57,swell:1.51,boom:1.64,riser:2.0,drop:0.85,rev:1.6};
+const DRUM_TRIM={kick:0.404,snare:0.575,hat:1.374,tomdry:0.246,tomlo:0.381,tomhi:0.395,crash:0.142,swell:0.19,boom:0.136,riser:0.383,drop:0.199,rev:0.193};  /* eletrônico: mesma sensação de volume */
+const KIT_TRIM={kick:0.171,snare:0.922,hat:2.301,tomdry:0.74,tomlo:0.715,tomhi:0.459,crash:0.463,swell:0.448,boom:0.118,riser:0.58,drop:0.174,rev:0.483};
 /* sons graves ganham harmônicos (cópia saturada e sem sub) para aparecerem em celular, tablet e caixas pequenas */
 const LOW_IDS=new Set(["kick","tomlo","tomdry","drop","boom"]);let enhCurve=null;
 function lowEnh(src,dest,amt){const c=E.ctx;if(!enhCurve){const n=1024;enhCurve=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;enhCurve[i]=Math.tanh(x*1.8)/Math.tanh(1.8)}}
@@ -1661,7 +1659,7 @@ function drumHit(i,vel){ensureCtx();const c=E.ctx,out=drumBus(),d=DRUMS[i];if(!d
   if(!(pc&&pc.sample)&&drumStyle()==="real"){const kb=kitCache.get(KIT_SRC[d.id]||d.id);if(kb)return kitPlay(kb,vel,i);
     const t0=performance.now();kitBuffer(d.id).then(b=>{if(b&&performance.now()-t0<150)kitPlay(b,vel,i)});kitPreload();if(kitLoading.size||kitCache.size)return}
   if(pc&&pc.sample){drumBuffer(i).then(b=>{if(!b)return;const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.value=vel*drumCfg().vol*1.4;s.connect(g).connect(E.drumPan);s.start()});return}
-  const g=c.createGain();g.gain.value=vel*(DRUM_TRIM[d.id]||1)*(d.id==="tomdry"?drumCfg().vol:1);g.connect(d.id==="tomdry"?E.drumDrive:out);if(LOW_IDS.has(d.id))lowEnh(g,out,0.15);const noise=()=>{const n=c.createBufferSource();n.buffer=padNoise(c);n.loop=true;n.loopStart=Math.random();return n};
+  const g=c.createGain();g.gain.value=vel*(DRUM_TRIM[d.id]||1)*(d.id==="tomdry"?drumCfg().vol:1);g.connect(d.id==="tomdry"?E.drumOut:out);if(LOW_IDS.has(d.id))lowEnh(g,out,0.15);const noise=()=>{const n=c.createBufferSource();n.buffer=padNoise(c);n.loop=true;n.loopStart=Math.random();return n};
   const env=(node,a,peak,dec,start=t)=>{node.gain.setValueAtTime(0.0001,start);node.gain.linearRampToValueAtTime(peak,start+a);node.gain.exponentialRampToValueAtTime(0.0008,start+a+dec)};
   const osc=(type,f0,f1,dur,peak,start=t)=>{const o=c.createOscillator(),og=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,start);if(f1)o.frequency.exponentialRampToValueAtTime(f1,start+dur*0.6);env(og,0.003,peak,dur,start);o.connect(og).connect(g);o.start(start);o.stop(start+dur+0.1);return o};
   const nz=(hp,lp,a,peak,dec,start=t)=>{const n=noise(),f1=c.createBiquadFilter(),f2=c.createBiquadFilter(),ng=c.createGain();f1.type="highpass";f1.frequency.value=hp;f2.type="lowpass";f2.frequency.value=lp;env(ng,a,peak,dec,start);n.connect(f1).connect(f2).connect(ng).connect(g);n.start(start);n.stop(start+a+dec+0.1);return ng};
