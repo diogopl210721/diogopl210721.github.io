@@ -1,5 +1,5 @@
 "use strict";
-const APP_VER="202612061138";
+const APP_VER="202612061215";
 /* ===== Análise automática de pacotes de multitrack ===== */
 const KIND_RULES=[
   ["click",/click|clique|metr[oô]nomo|metronome/i],
@@ -1628,13 +1628,28 @@ function drumBus(){const c=E.ctx;if(!E.drumGain){/* bateria com impacto: ganho a
     const cp=c.createDynamicsCompressor();cp.threshold.value=-14;cp.knee.value=6;cp.ratio.value=4;cp.attack.value=0.004;cp.release.value=0.12;
     E.drumOut=c.createGain();E.drumOut.gain.value=1.6;E.drumPan=c.createStereoPanner();
     E.drumGain.connect(E.drumDrive).connect(sh).connect(cp).connect(E.drumOut).connect(E.drumPan).connect(E.master);
-    E.drumSend=c.createGain();E.drumSend.gain.value=0.18;E.drumGain.connect(E.drumSend);if(E.padConv)E.drumSend.connect(E.padConv)}
+    E.drumSend=c.createGain();E.drumSend.gain.value=0.18;E.drumGain.connect(E.drumSend);if(E.padConv)E.drumSend.connect(E.padConv);
+    E.kitIn=c.createGain();const kc=c.createDynamicsCompressor();kc.threshold.value=-10;kc.knee.value=4;kc.ratio.value=3;kc.attack.value=0.006;kc.release.value=0.15;E.kitIn.connect(kc).connect(E.drumOut)}
   E.drumGain.gain.value=drumCfg().vol;E.drumPan.pan.value=S.settings.iem?1:0;return E.drumGain}
 const drumCache=new Map();
+/* kit gravado (CC0: Virtuosity Drums, Versilian Studios + Karoryfer; TR-808 Fischer; body percussion) com tratamento de palco */
+const KIT_VER="202612061200",kitCache=new Map(),kitLoading=new Map();
+function drumStyle(){return drumCfg().style||"real"}
+function kitBuffer(id){if(kitCache.has(id))return Promise.resolve(kitCache.get(id));if(kitLoading.has(id))return kitLoading.get(id);
+  const p=fetch(`kit/${id}.m4a?v=${KIT_VER}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>decodeBlob(b,E.SR)).then(b=>{kitCache.set(id,b);kitLoading.delete(id);return b}).catch(()=>{kitLoading.delete(id);return null});
+  kitLoading.set(id,p);return p}
+function kitPreload(){if(drumStyle()!=="real")return;ensureCtx();DRUMS.forEach(d=>kitBuffer(d.id))}
+function kitPlay(b,vel,i){const c=E.ctx;drumBus();const s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter();s.buffer=b;
+  /* toque mais fraco = mais baixo e mais escuro, como num pad de verdade */
+  f.type="lowpass";f.frequency.value=1800+18000*Math.pow(vel,1.4);f.Q.value=0.5;g.gain.value=Math.pow(vel,1.6)*drumCfg().vol*1.5;
+  if(DRUMS[i].id==="hat"){if(E.hatSrc)try{E.hatSrc.stop()}catch(e){}E.hatSrc=s}
+  s.connect(f).connect(g).connect(E.kitIn);s.start()}
 async function drumBuffer(i){const k="drum_"+i;if(drumCache.has(k))return drumCache.get(k);const blob=await idb("stems","readonly",s=>s.get(k));if(!blob||blob===true)return null;
   const b=await decodeBlob(blob,E.SR);drumCache.set(k,b);while(drumCache.size>12)drumCache.delete(drumCache.keys().next().value);return b}
 function drumHit(i,vel){ensureCtx();const c=E.ctx,out=drumBus(),d=DRUMS[i];if(!d)return;vel=vel==null?1:vel;const t=c.currentTime+0.005,pc=drumCfg().pads[i];
   PadMode.flash(i);
+  if(!(pc&&pc.sample)&&drumStyle()==="real"){const kb=kitCache.get(d.id);if(kb)return kitPlay(kb,vel,i);
+    const t0=performance.now();kitBuffer(d.id).then(b=>{if(b&&performance.now()-t0<150)kitPlay(b,vel,i)});kitPreload();if(kitLoading.size||kitCache.size)return}
   if(pc&&pc.sample){drumBuffer(i).then(b=>{if(!b)return;const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.value=vel*drumCfg().vol*1.4;s.connect(g).connect(E.drumPan);s.start()});return}
   const g=c.createGain();g.gain.value=vel;g.connect(out);const noise=()=>{const n=c.createBufferSource();n.buffer=padNoise(c);n.loop=true;n.loopStart=Math.random();return n};
   const env=(node,a,peak,dec,start=t)=>{node.gain.setValueAtTime(0.0001,start);node.gain.linearRampToValueAtTime(peak,start+a);node.gain.exponentialRampToValueAtTime(0.0008,start+a+dec)};
@@ -1702,7 +1717,7 @@ function applySongPad(s){if(!s||!s.padPreset)return;const p=s.padPreset,c=padCfg
 
 /* ---------- tela ---------- */
 const PadMode={isOpen:false,tab:"tons",edit:false,
-  open(){ensureCtx();Metro.sync();this.isOpen=true;$("#padMode").hidden=false;document.body.classList.add("stage-on");if(innerWidth<760&&!this.tabSet)this.tab="tons";this.render()},
+  open(){ensureCtx();Metro.sync();kitPreload();this.isOpen=true;$("#padMode").hidden=false;document.body.classList.add("stage-on");if(innerWidth<760&&!this.tabSet)this.tab="tons";this.render()},
   close(){this.isOpen=false;$("#padMode").hidden=true;if(!(typeof Stage!=="undefined"&&Stage.isOpen))document.body.classList.remove("stage-on");this.edit=false;padMemWatch();renderAll()},
   flash(i){const b=document.querySelector(`#pmDrums [data-drum="${i}"]`);if(!b)return;b.classList.remove("hit");void b.offsetWidth;b.classList.add("hit")},
   renderMidi(){const m=$("#pmMidi");if(!m)return;const n=Midi.inputs().length;m.classList.toggle("on",Midi.on&&n>0);m.querySelector("span").textContent=Midi.on?(n?(Midi.last||Midi.inputs()[0].name):"Conecte o teclado"):"Conectar MIDI"},
@@ -1724,8 +1739,9 @@ const PadMode={isOpen:false,tab:"tons",edit:false,
       ${b&&c.harm!=="one"?`<div class="pm-row degs-row">${padDegs(b).map((d,i)=>`<button class="pm-chip${E.padDeg===i?" on":""}" data-deg="${i}">${chordLabel(b,i)}</button>`).join("")}</div>`:""}
       <div class="pm-song">${s&&!s.demo?`<span>Música aberta: <b>${esc(cleanTitle(s.name))}</b>${songKey?` · tom ${esc(transposeKey(s.key,s.applied.semi))}`:""}${s.padPreset?" · tem pad guardado":""}</span>
         <button data-act="save">${s.padPreset?"Atualizar pad desta música":"Guardar este pad na música"}</button>${s.padPreset?`<button class="ghost" data-act="unsave">Remover</button>`:""}`:`<span>Sem música aberta: o pad toca sozinho no tom que você escolher.</span>`}</div>`;
-    $("#pmDrums").innerHTML=`<div class="pm-pads">${DRUMS.map((d,i)=>{const pc=dc.pads[i];return`<button class="pm-pad${this.edit?" edit":""}" data-drum="${i}" style="--c:${d.c}"><b>${esc(pc&&pc.name||d.l)}</b><small>${pc&&pc.sample?"seu som":this.edit?"toque para trocar":"som do app"}</small></button>`}).join("")}</div>
+    $("#pmDrums").innerHTML=`<div class="pm-pads">${DRUMS.map((d,i)=>{const pc=dc.pads[i];return`<button class="pm-pad${this.edit?" edit":""}" data-drum="${i}" style="--c:${d.c}"><b>${esc(pc&&pc.name||d.l)}</b><small>${pc&&pc.sample?"seu som":this.edit?"toque para trocar":drumStyle()==="real"?"kit real":"eletrônico"}</small></button>`}).join("")}</div>
       <div class="pm-row"><label class="pm-sl"><span>Volume</span><input type="range" min="0" max="1.25" step="0.01" value="${dc.vol}" data-c="dvol"></label>
+        ${["real","synth"].map(k=>`<button class="pm-chip${drumStyle()===k?" on":""}" data-dstyle="${k}">${k==="real"?"Kit real":"Eletrônico"}</button>`).join("")}
         <button class="pm-chip${this.edit?" on":""}" data-act="dedit">${this.edit?"✓ Concluir":"Trocar sons"}</button></div>
       ${this.edit?`<p class="pm-help">Toque num pad para importar um som seu (mp3, wav ou m4a, até 20 s). Para voltar ao som do app, use ↺ no pad.</p><div class="pm-resets">${DRUMS.map((d,i)=>dc.pads[i]?`<button class="pm-chip" data-dreset="${i}">↺ ${esc(dc.pads[i].name)}</button>`:"").join("")}</div>`:""}`;
     const beats=Array.from({length:Metro.sig},(_,i)=>`<i class="${i===0?"a":""}"></i>`).join("");
@@ -1741,8 +1757,9 @@ const PadMode={isOpen:false,tab:"tons",edit:false,
   click(e){const b=e.target.closest("button");if(!b)return;const st=S.settings,c=padCfg();
     if(b.dataset.tab){this.tab=b.dataset.tab;this.tabSet=true;return this.render()}
     if(b.dataset.key!=null)return padSetKey(+b.dataset.key);
-    if(b.dataset.drum!=null){const i=+b.dataset.drum;if(this.edit){const inp=$("#pmDrumFile");inp.dataset.i=i;inp.click();return}return drumHit(i,1)}
+    if(b.dataset.drum!=null){const i=+b.dataset.drum;if(this.edit){const inp=$("#pmDrumFile");inp.dataset.i=i;inp.click();return}if(e.detail===0)drumHit(i,1);return}
     if(b.dataset.dreset!=null)return drumReset(+b.dataset.dreset);
+    if(b.dataset.dstyle){drumCfg().style=b.dataset.dstyle;saveMeta();kitPreload();return this.render()}
     if(b.dataset.mode){ensureCtx();c.mode=b.dataset.mode;saveMeta();padFollow(true);return this.render()}
     if(b.dataset.pp){ensureCtx();padPreset(b.dataset.pp);if(!st.padOn){st.padOn=true;if(st.padKey==null&&!padBase())st.padKey=0;padFollow(true);renderTransport()}return this.render()}
     if(b.dataset.deg!=null){ensureCtx();if(c.harm==="seq"){c.harm="man";padSeq()}E.padDeg=+b.dataset.deg;padFollow(false,Math.min(1.2,c.fade));return this.render()}
@@ -1768,6 +1785,7 @@ const PadMode={isOpen:false,tab:"tons",edit:false,
     else if(k==="mvol"){st.metroVol=v}
     saveMeta()}};
 $("#padMode").addEventListener("click",e=>PadMode.click(e));
+$("#padMode").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-drum]");if(!b||PadMode.edit)return;e.preventDefault();drumHit(+b.dataset.drum,1)});
 $("#padMode").addEventListener("input",e=>PadMode.input(e));
 $("#padMode").addEventListener("change",e=>{if(e.target.id==="pmBpm")e.target.value=Metro.bpm});
 $("#pmDrumFile").addEventListener("change",e=>{const f=e.target.files[0],i=+e.target.dataset.i;e.target.value="";drumImport(i,f)});

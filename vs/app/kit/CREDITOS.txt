@@ -1,0 +1,5 @@
+Kit de drum pads do DDS MultiTrack — todos os sons em domínio público (CC0 1.0).
+- Bumbo, caixa, chimbal, tons e prato: Virtuosity Drums (Versilian Studios e Karoryfer Samples), via github.com/jonsatella/ludodex-samples.
+- Sub 808: TR-808 de Michael Fischer (1994), via github.com/tidalcycles/sounds-tr808-fischer e github.com/Gradigang-Solutions/kringel-samples.
+- Palmas: body_percussion (sfzinstruments), via kringel-samples.
+Mixagem, camadas, reverbs, impacto, swell, subida, sub drop e reverso: DDS Inovação.
