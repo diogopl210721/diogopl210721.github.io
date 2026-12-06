@@ -1,5 +1,5 @@
 "use strict";
-const APP_VER="202612061115";
+const APP_VER="202612061138";
 /* ===== Análise automática de pacotes de multitrack ===== */
 const KIND_RULES=[
   ["click",/click|clique|metr[oô]nomo|metronome/i],
@@ -1622,9 +1622,13 @@ const DRUMS=[
   {id:"kick",l:"Bumbo",c:"#41d6c3"},{id:"snare",l:"Caixa",c:"#ffb547"},{id:"hat",l:"Chimbal",c:"#e3d34a"},{id:"clap",l:"Palmas",c:"#ff9a52"},
   {id:"tomlo",l:"Tom grave",c:"#8c96ff"},{id:"tomhi",l:"Tom agudo",c:"#5aa9ff"},{id:"crash",l:"Prato",c:"#f4e25c"},{id:"swell",l:"Swell",c:"#b58cff"},
   {id:"boom",l:"Impacto",c:"#ff5f7e"},{id:"riser",l:"Subida",c:"#ff7cc8"},{id:"drop",l:"Sub drop",c:"#3fd0a8"},{id:"rev",l:"Reverso",c:"#9aa3b5"}];
-function drumCfg(){const st=S.settings;if(!st.drums||typeof st.drums!=="object")st.drums={vol:0.8,pads:{}};if(!st.drums.pads)st.drums.pads={};return st.drums}
-function drumBus(){const c=E.ctx;if(!E.drumGain){E.drumGain=c.createGain();E.drumPan=c.createStereoPanner();E.drumGain.connect(E.drumPan).connect(E.master);
-    E.drumSend=c.createGain();E.drumSend.gain.value=0.22;E.drumGain.connect(E.drumSend);if(E.padConv)E.drumSend.connect(E.padConv)}
+function drumCfg(){const st=S.settings;if(!st.drums||typeof st.drums!=="object")st.drums={vol:1,pads:{}};if(!st.drums.pads)st.drums.pads={};if(!st.drums.v2){st.drums.v2=1;if(st.drums.vol<1)st.drums.vol=1}return st.drums}
+function drumBus(){const c=E.ctx;if(!E.drumGain){/* bateria com impacto: ganho alto + saturação suave + compressor rápido (o limitador geral segura o pico) */
+    E.drumGain=c.createGain();E.drumDrive=c.createGain();E.drumDrive.gain.value=2.4;const sh=c.createWaveShaper(),n=2048,cv=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;cv[i]=Math.tanh(x*1.6)/Math.tanh(1.6)}sh.curve=cv;sh.oversample="2x";
+    const cp=c.createDynamicsCompressor();cp.threshold.value=-14;cp.knee.value=6;cp.ratio.value=4;cp.attack.value=0.004;cp.release.value=0.12;
+    E.drumOut=c.createGain();E.drumOut.gain.value=1.6;E.drumPan=c.createStereoPanner();
+    E.drumGain.connect(E.drumDrive).connect(sh).connect(cp).connect(E.drumOut).connect(E.drumPan).connect(E.master);
+    E.drumSend=c.createGain();E.drumSend.gain.value=0.18;E.drumGain.connect(E.drumSend);if(E.padConv)E.drumSend.connect(E.padConv)}
   E.drumGain.gain.value=drumCfg().vol;E.drumPan.pan.value=S.settings.iem?1:0;return E.drumGain}
 const drumCache=new Map();
 async function drumBuffer(i){const k="drum_"+i;if(drumCache.has(k))return drumCache.get(k);const blob=await idb("stems","readonly",s=>s.get(k));if(!blob||blob===true)return null;
@@ -1636,20 +1640,25 @@ function drumHit(i,vel){ensureCtx();const c=E.ctx,out=drumBus(),d=DRUMS[i];if(!d
   const env=(node,a,peak,dec,start=t)=>{node.gain.setValueAtTime(0.0001,start);node.gain.linearRampToValueAtTime(peak,start+a);node.gain.exponentialRampToValueAtTime(0.0008,start+a+dec)};
   const osc=(type,f0,f1,dur,peak,start=t)=>{const o=c.createOscillator(),og=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,start);if(f1)o.frequency.exponentialRampToValueAtTime(f1,start+dur*0.6);env(og,0.003,peak,dur,start);o.connect(og).connect(g);o.start(start);o.stop(start+dur+0.1);return o};
   const nz=(hp,lp,a,peak,dec,start=t)=>{const n=noise(),f1=c.createBiquadFilter(),f2=c.createBiquadFilter(),ng=c.createGain();f1.type="highpass";f1.frequency.value=hp;f2.type="lowpass";f2.frequency.value=lp;env(ng,a,peak,dec,start);n.connect(f1).connect(f2).connect(ng).connect(g);n.start(start);n.stop(start+a+dec+0.1);return ng};
+  const click=(peak,start=t)=>{const n=noise(),f=c.createBiquadFilter(),ng=c.createGain();f.type="highpass";f.frequency.value=2500;ng.gain.setValueAtTime(peak,start);ng.gain.exponentialRampToValueAtTime(0.001,start+0.012);n.connect(f).connect(ng).connect(g);n.start(start);n.stop(start+0.03)};
+  const metal=(peak,dec,start=t)=>{const cg=c.createGain();cg.connect(g);env(cg,0.003,peak,dec,start);cymbalSrc(c,start,start+dec+0.2,cg)};
   switch(d.id){
-    case"kick":osc("sine",150,44,0.5,1);osc("triangle",320,60,0.06,0.35);break;
-    case"snare":osc("triangle",210,160,0.16,0.5);nz(1500,9000,0.002,0.7,0.22);break;
-    case"hat":nz(7000,16000,0.001,0.45,0.07);break;
-    case"clap":[0,0.012,0.026].forEach(dl=>nz(900,5000,0.002,0.55,0.09,t+dl));nz(900,4000,0.004,0.3,0.35,t+0.03);break;
-    case"tomlo":osc("sine",120,72,0.55,0.9);break;
-    case"tomhi":osc("sine",200,125,0.42,0.85);break;
-    case"crash":{const cg=c.createGain();cg.connect(g);env(cg,0.004,0.9,3.2);cymbalSrc(c,t,t+3.4,cg);break}
-    case"swell":{const cg=c.createGain();cg.connect(g);cg.gain.setValueAtTime(0.0001,t);cg.gain.exponentialRampToValueAtTime(0.5,t+2.2);cg.gain.linearRampToValueAtTime(0.0001,t+2.26);cymbalSrc(c,t,t+2.3,cg);break}
-    case"boom":osc("sine",70,32,2.2,1);nz(40,600,0.01,0.6,1.4);{const cg=c.createGain();cg.connect(g);env(cg,0.005,0.35,2.5);cymbalSrc(c,t,t+2.6,cg)}break;
-    case"riser":{const n=noise(),bp=c.createBiquadFilter(),ng=c.createGain();bp.type="bandpass";bp.Q.value=4;bp.frequency.setValueAtTime(300,t);bp.frequency.exponentialRampToValueAtTime(9000,t+3);
-      ng.gain.setValueAtTime(0.0001,t);ng.gain.exponentialRampToValueAtTime(0.7,t+2.95);ng.gain.linearRampToValueAtTime(0.0001,t+3.05);n.connect(bp).connect(ng).connect(g);n.start(t);n.stop(t+3.1);break}
-    case"drop":osc("sine",220,30,1.6,0.9);break;
-    case"rev":{const n=noise(),hp=c.createBiquadFilter(),ng=c.createGain();hp.type="highpass";hp.frequency.value=3500;ng.gain.setValueAtTime(0.0001,t);ng.gain.exponentialRampToValueAtTime(0.6,t+1.4);ng.gain.linearRampToValueAtTime(0.0001,t+1.45);n.connect(hp).connect(ng).connect(g);n.start(t);n.stop(t+1.5);break}}}
+    case"kick":click(0.9);osc("sine",190,46,0.55,1.2);osc("sine",95,46,0.35,0.5);osc("triangle",900,120,0.03,0.5);break;
+    case"snare":click(0.6);osc("triangle",230,170,0.14,0.9);osc("sine",330,250,0.08,0.4);nz(1800,10000,0.001,1.1,0.26);nz(400,2500,0.001,0.5,0.08);break;
+    case"hat":nz(8000,17000,0.001,0.9,0.06);metal(0.35,0.08);break;
+    case"clap":[0,0.011,0.023].forEach(dl=>nz(1000,6000,0.001,1,0.07,t+dl));nz(900,5000,0.004,0.6,0.4,t+0.035);break;
+    case"tomlo":click(0.5);osc("sine",140,70,0.6,1.2);osc("triangle",280,140,0.12,0.35);break;
+    case"tomhi":click(0.5);osc("sine",230,130,0.45,1.15);osc("triangle",460,260,0.1,0.35);break;
+    case"crash":nz(3000,14000,0.002,0.8,0.35);metal(1.3,3.4);break;
+    case"swell":{const cg=c.createGain();cg.connect(g);cg.gain.setValueAtTime(0.0001,t);cg.gain.exponentialRampToValueAtTime(1.2,t+2.2);cg.gain.linearRampToValueAtTime(0.0001,t+2.26);cymbalSrc(c,t,t+2.3,cg);break}
+    case"boom":click(1);osc("sine",90,28,2.6,1.4);osc("sine",55,30,1.2,0.6);nz(30,900,0.004,1.1,1.6);metal(0.6,3);break;
+    case"riser":{const n=noise(),bp=c.createBiquadFilter(),ng=c.createGain();bp.type="bandpass";bp.Q.value=3;bp.frequency.setValueAtTime(300,t);bp.frequency.exponentialRampToValueAtTime(10000,t+3);
+      ng.gain.setValueAtTime(0.0001,t);ng.gain.exponentialRampToValueAtTime(1.3,t+2.95);ng.gain.linearRampToValueAtTime(0.0001,t+3.05);n.connect(bp).connect(ng).connect(g);n.start(t);n.stop(t+3.1);
+      const o=c.createOscillator(),og=c.createGain(),lp=c.createBiquadFilter();o.type="sawtooth";o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(880,t+3);lp.type="lowpass";lp.frequency.setValueAtTime(400,t);lp.frequency.exponentialRampToValueAtTime(6000,t+3);
+      og.gain.setValueAtTime(0.0001,t);og.gain.exponentialRampToValueAtTime(0.35,t+2.95);og.gain.linearRampToValueAtTime(0.0001,t+3.05);o.connect(lp).connect(og).connect(g);o.start(t);o.stop(t+3.1);break}
+    case"drop":click(0.8);osc("sine",240,28,1.8,1.4);osc("triangle",480,56,0.5,0.3);break;
+    case"rev":{const cg=c.createGain();cg.connect(g);cg.gain.setValueAtTime(0.0001,t);cg.gain.exponentialRampToValueAtTime(1.2,t+1.5);cg.gain.linearRampToValueAtTime(0.0001,t+1.54);cymbalSrc(c,t,t+1.6,cg);
+      const n=noise(),hp=c.createBiquadFilter(),ng=c.createGain();hp.type="highpass";hp.frequency.value=4000;ng.gain.setValueAtTime(0.0001,t);ng.gain.exponentialRampToValueAtTime(0.7,t+1.5);ng.gain.linearRampToValueAtTime(0.0001,t+1.54);n.connect(hp).connect(ng).connect(g);n.start(t);n.stop(t+1.6);break}}}
 async function drumImport(i,file){if(!file)return;if(file.size>8e6){toast("Use um som curto (até 8 MB). Para fundo longo, use Meus pads.",5000);return}ensureCtx();busy("Guardando o som",0.3);
   try{const blob=new Blob([await file.arrayBuffer()],{type:file.type||"audio/wav"});const b=await decodeBlob(blob,E.SR);if(b.duration>20){busy(null);toast("Esse som tem mais de 20 s. Use um som curto para os drum pads.",5000);return}
     await idb("stems","readwrite",s=>s.put(blob,"drum_"+i));drumCache.set("drum_"+i,b);const dc=drumCfg();dc.pads[i]={sample:true,name:file.name.replace(/\.[^.]+$/,"").slice(0,18)};saveMeta();busy(null);
