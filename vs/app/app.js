@@ -1647,7 +1647,7 @@ function kitPlay(b,vel,i){const c=E.ctx;drumBus();const s=c.createBufferSource()
   s.connect(f).connect(g).connect(E.kitIn);if(LOW_IDS.has(id))lowEnh(g,E.kitIn,0.18);s.start()}
 async function drumBuffer(i){const k="drum_"+i;if(drumCache.has(k))return drumCache.get(k);const blob=await idb("stems","readonly",s=>s.get(k));if(!blob||blob===true)return null;
   const b=await decodeBlob(blob,E.SR);drumCache.set(k,b);while(drumCache.size>12)drumCache.delete(drumCache.keys().next().value);return b}
-const DRUM_TRIM={kick:0.404,snare:0.575,hat:1.374,tomdry:0.246,tomlo:0.381,tomhi:0.395,crash:0.142,swell:0.19,boom:0.136,riser:0.383,drop:0.199,rev:0.193};  /* eletrônico: mesma sensação de volume */
+const DRUM_TRIM={kick:0.404,snare:0.575,hat:1.374,tomdry:0.246,tomlo:0.381,tomhi:0.395,crash:0.142,swell:0.19,boom:0.136,riser:0.383,drop:0.199,rev:0.158};  /* eletrônico: mesma sensação de volume */
 const KIT_TRIM={kick:0.171,snare:0.922,hat:2.301,tomdry:0.74,tomlo:0.715,tomhi:0.459,crash:0.463,swell:0.448,boom:0.118,riser:0.58,drop:0.174,rev:0.483};
 /* sons graves ganham harmônicos (cópia saturada e sem sub) para aparecerem em celular, tablet e caixas pequenas */
 const LOW_IDS=new Set(["kick","tomlo","tomdry","drop","boom"]);let enhCurve=null;
