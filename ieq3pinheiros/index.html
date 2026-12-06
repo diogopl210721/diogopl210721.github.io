@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Diário de Culto · IEQ 3 Pinheiros</title>
+<meta name="theme-color" content="#1456A0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Diário de Culto">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<script src="config.js"></script>
+<style>
+:root{
+  --blue:#1456A0; --blue-2:#1E6FD0; --blue-soft:#E8F1FC; --blue-ink:#0B3A6E;
+  --bg:#F3F6FA; --card:#FFFFFF; --ink:#0F1B2D; --soft:#5B6B80; --faint:#94A3B8; --line:#E3E9F1;
+  --green:#15803D; --green-soft:#E6F6EC; --red:#C62828; --red-soft:#FDECEC; --amber:#B45309; --amber-soft:#FEF3E2;
+  --r:18px; --r-sm:12px; --nav:74px;
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:16px;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.ti{line-height:1}
+.app{max-width:560px;margin:0 auto;min-height:100dvh;position:relative;padding-bottom:calc(var(--nav) + var(--safe-b) + 16px)}
+.app.nonav{padding-bottom:24px}
+
+/* header */
+.top{position:sticky;top:0;z-index:20;background:var(--blue);color:#fff;padding:14px 16px 16px;display:flex;align-items:center;gap:12px}
+.top .back{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff;font-size:22px}
+.top h1{font-size:18px;font-weight:700;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top small{display:block;font-size:12px;font-weight:500;opacity:.8}
+.top .avatar{width:40px;height:40px;border-radius:50%;background:#fff;color:var(--blue);font-weight:800;display:grid;place-items:center;font-size:14px}
+.top img.logo{width:38px;height:38px;object-fit:contain;background:#fff;border-radius:12px;padding:3px}
+.progress{height:5px;background:rgba(255,255,255,.25);position:absolute;left:0;right:0;bottom:0}
+.progress i{display:block;height:100%;background:#fff;border-radius:0 4px 4px 0;transition:width .3s}
+
+.page{padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 12px;font-weight:700;display:flex;align-items:center;gap:8px}
+.card h2 .ti{color:var(--blue);font-size:20px}
+.muted{color:var(--soft)} .small{font-size:13px}
+.label{font-size:13px;font-weight:600;color:var(--soft);margin:14px 0 6px;display:block}
+.label:first-child{margin-top:0}
+.hint{font-size:12.5px;color:var(--soft);margin-top:6px}
+
+.input{width:100%;height:52px;border:1.5px solid var(--line);border-radius:var(--r-sm);padding:0 14px;background:#fff;font-size:17px;outline:none;transition:border .15s}
+.input:focus{border-color:var(--blue-2);box-shadow:0 0 0 4px var(--blue-soft)}
+textarea.input{height:auto;min-height:84px;padding:12px 14px;resize:vertical}
+.input.err{border-color:var(--red)}
+.pw{position:relative}.pw button{position:absolute;right:6px;top:6px;width:40px;height:40px;color:var(--soft);font-size:20px}
+.err-msg{color:var(--red);font-size:13.5px;margin-top:8px;font-weight:600;display:flex;gap:6px;align-items:flex-start}
+
+.btn{height:54px;border-radius:14px;padding:0 18px;font-weight:700;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;transition:transform .08s,background .15s}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--blue);color:#fff}.btn.primary:hover{background:var(--blue-2)}
+.btn.ghost{background:#fff;border:1.5px solid var(--line);color:var(--ink)}
+.btn.danger{background:var(--red);color:#fff}
+.btn.soft{background:var(--blue-soft);color:var(--blue-ink)}
+.btn.sm{height:42px;font-size:14px;border-radius:12px;width:auto}
+.btn[disabled]{opacity:.6}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.kpi .k-l{font-size:12.5px;color:var(--soft);font-weight:600;display:flex;gap:6px;align-items:center}
+.kpi .k-v{font-size:26px;font-weight:800;margin-top:4px;letter-spacing:-.02em}
+.kpi .k-s{font-size:12px;color:var(--faint);margin-top:2px}
+.kpi.blue{background:var(--blue);border-color:var(--blue);color:#fff}.kpi.blue .k-l,.kpi.blue .k-s{color:rgba(255,255,255,.8)}
+
+.monthbar{display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:12px}
+.monthbar button{width:42px;height:42px;border-radius:10px;font-size:22px;color:var(--blue)}
+.monthbar b{font-size:16px;text-transform:capitalize}
+
+/* chart */
+.bars{display:flex;align-items:flex-end;gap:6px;height:130px;padding-top:18px}
+.bars .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.bars .b i{display:block;width:100%;background:#B7D3F3;border-radius:6px 6px 3px 3px;min-height:3px;position:relative}
+.bars .b.on i{background:var(--blue)}
+.bars .b span{font-size:11px;color:var(--soft);font-weight:600;text-transform:capitalize}
+.bars .b em{font-style:normal;font-size:11px;font-weight:700;color:var(--ink)}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--blue-soft);color:var(--blue-ink);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600}
+.chip button{color:var(--blue-ink);font-size:16px;margin:-4px -6px -4px 0;width:24px;height:24px;display:grid;place-items:center;border-radius:50%}
+.chip.gray{background:#EEF2F7;color:var(--soft)}
+.chip.sel{background:var(--blue);color:#fff}
+
+.list .item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.list .item:last-child{border-bottom:0}
+.list .item .main{flex:1;min-width:0}
+.list .item .t{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .item .s{font-size:13px;color:var(--soft);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:20px;flex-shrink:0;background:var(--blue-soft);color:var(--blue)}
+.ic.green{background:var(--green-soft);color:var(--green)}.ic.red{background:var(--red-soft);color:var(--red)}.ic.amber{background:var(--amber-soft);color:var(--amber)}
+.date-box{width:48px;text-align:center;flex-shrink:0;background:var(--blue-soft);border-radius:12px;padding:6px 0;color:var(--blue-ink)}
+.date-box b{display:block;font-size:18px;line-height:1.1}.date-box span{font-size:11px;font-weight:700;text-transform:uppercase}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:4px 9px;background:#EEF2F7;color:var(--soft);white-space:nowrap}
+
+/* stepper counter */
+.counter{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.counter:last-child{border-bottom:0}
+.counter .cl{font-weight:600}.counter .cl small{display:block;color:var(--soft);font-weight:500;font-size:12.5px}
+.counter .cc{display:flex;align-items:center;gap:6px}
+.counter .cc button{width:44px;height:44px;border-radius:12px;background:var(--blue-soft);color:var(--blue);font-size:22px}
+.counter .cc input{width:64px;height:44px;text-align:center;border:1.5px solid var(--line);border-radius:12px;font-size:18px;font-weight:700}
+.total-box{display:flex;justify-content:space-between;align-items:center;background:var(--blue);color:#fff;border-radius:14px;padding:14px 16px;margin-top:12px;font-weight:700}
+.total-box b{font-size:22px}
+
+/* autocomplete */
+.ac{position:relative}
+.ac-list{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(15,27,45,.14);z-index:15;max-height:260px;overflow:auto}
+.ac-list button{display:flex;width:100%;text-align:left;padding:12px 14px;gap:10px;align-items:center;border-bottom:1px solid var(--line);font-size:15px}
+.ac-list button:last-child{border-bottom:0}
+.ac-list button.act,.ac-list button:hover{background:var(--blue-soft)}
+.ac-list button span{flex:1}
+.ac-list button small{color:var(--soft);font-size:12px}
+.ac-list .new{color:var(--blue);font-weight:700}
+.tagbox{border:1.5px solid var(--line);border-radius:var(--r-sm);padding:8px;background:#fff;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:52px}
+.tagbox:focus-within{border-color:var(--blue-2);box-shadow:0 0 0 4px var(--blue-soft)}
+.tagbox input{border:0;outline:0;flex:1;min-width:120px;height:36px;font-size:16px;padding:0 6px;background:transparent}
+
+.diz-row{display:grid;grid-template-columns:1fr 120px 40px;gap:8px;align-items:center;margin-bottom:8px}
+.diz-row .x{width:40px;height:40px;border-radius:10px;color:var(--red);font-size:20px;background:var(--red-soft)}
+.money{position:relative}.money:before{content:"R$";position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--soft);font-size:14px;font-weight:600}
+.money .input{padding-left:38px}
+
+.wiz-foot{position:fixed;left:0;right:0;bottom:0;background:rgba(243,246,250,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:12px 16px calc(12px + var(--safe-b));z-index:25}
+.wiz-foot .in{max-width:560px;margin:0 auto;display:flex;gap:10px}
+.wiz-foot .btn.ghost{flex:0 0 34%}
+.saved{font-size:12.5px;color:var(--green);display:flex;align-items:center;gap:6px;margin:4px 2px 12px;font-weight:600}
+.steps{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;scrollbar-width:none}
+.steps button{flex:1;min-width:0;font-size:11px;font-weight:700;padding:8px 4px;border-radius:10px;background:#fff;border:1px solid var(--line);color:var(--soft);display:flex;flex-direction:column;align-items:center;gap:2px}
+.steps button .ti{font-size:18px}
+.steps button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.steps button.ok{color:var(--green);border-color:#BFE5CC}
+.quick{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.quick button{padding:8px 12px;border-radius:10px;background:var(--blue-soft);color:var(--blue-ink);font-weight:700;font-size:14px}
+.lock{display:flex;gap:10px;align-items:center;background:var(--amber-soft);color:var(--amber);border-radius:14px;padding:12px 14px;font-size:14px;font-weight:600}
+
+/* nav */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+.nav .in{max-width:560px;margin:0 auto;display:flex;height:var(--nav);align-items:center}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;font-weight:700;color:var(--faint);text-decoration:none;padding:6px 0}
+.nav a .ti{font-size:24px}
+.nav a.on{color:var(--blue)}
+.nav a.fab .ti{width:54px;height:54px;border-radius:18px;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:28px;margin-top:-26px;box-shadow:0 8px 20px rgba(20,86,160,.35)}
+.nav a.fab{color:var(--blue)}
+
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(15,27,45,.5);z-index:50;display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px 18px calc(18px + var(--safe-b));animation:up .2s ease-out;max-height:92dvh;overflow:auto}
+@media(min-width:600px){.overlay{align-items:center}.sheet{border-radius:24px;max-width:420px}}
+.sheet .big-ic{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:28px;margin:0 auto 10px}
+.sheet h3{text-align:center;font-size:18px;margin:0 0 6px}
+.sheet p.c{text-align:center;color:var(--soft);margin:0 0 16px;font-size:14.5px;line-height:1.5}
+.sheet .btn+.btn{margin-top:8px}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}@keyframes fade{from{opacity:0}}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav) + var(--safe-b) + 16px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;font-size:14.5px;z-index:60;display:flex;gap:8px;align-items:center;max-width:92vw;animation:up .2s}
+.toast.err{background:var(--red)}
+
+/* login */
+.login{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:24px;max-width:420px;margin:0 auto}
+.login .brand{text-align:center;margin-bottom:24px}
+.login .brand img{width:96px;height:96px;object-fit:contain}
+.login .brand h1{font-size:24px;margin:10px 0 2px;font-weight:800}
+.login .brand p{margin:0;color:var(--soft)}
+.empty{text-align:center;padding:28px 12px;color:var(--soft)}
+.empty .ti{font-size:40px;color:var(--faint)}
+.skel{background:linear-gradient(90deg,#E9EEF5 25%,#F4F7FB 50%,#E9EEF5 75%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:14px}
+@keyframes sk{to{background-position:-200% 0}}
+.search{position:relative;margin-bottom:12px}.search .ti{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:20px}
+.search .input{padding-left:42px}
+.detail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:14.5px}
+.detail dt{color:var(--soft);font-weight:600}.detail dd{margin:0;font-weight:600;text-align:right}
+.seg{display:flex;background:#E8EEF6;border-radius:12px;padding:4px;margin-bottom:12px}
+.seg button{flex:1;height:40px;border-radius:9px;font-weight:700;font-size:14px;color:var(--soft)}
+.seg button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.toggle-role{display:flex;flex-wrap:wrap;gap:8px}
+.toggle-role button{padding:10px 14px;border-radius:12px;border:1.5px solid var(--line);font-weight:700;font-size:14px;background:#fff;display:flex;gap:6px;align-items:center}
+.toggle-role button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="layer"></div>
+<script>
+'use strict';
+// ---------- utilidades ----------
+const CFG = window.DC_CONFIG;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const coreName = s => fold(s).replace(/^(pastora|pastor|pra|prª|pr|diaconisa|diacono)\.?\s*/, '').trim();
+const brl = v => (Number(v) || 0).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const MES3 = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const SEMANA = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const pDate = d => { const [y, m, dd] = String(d).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, dd); };
+const fmtDate = d => { const x = pDate(d); return `${String(x.getDate()).padStart(2,'0')}/${String(x.getMonth()+1).padStart(2,'0')}/${x.getFullYear()}`; };
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const maskTel = v => { const d = String(v).replace(/\D/g, '').slice(0, 11); if (d.length <= 2) return d.length ? `(${d}` : ''; if (d.length <= 7) return `(${d.slice(0,2)}) ${d.slice(2)}`; return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`; };
+const initials = n => coreName(n).split(' ').filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('') || '?';
+const store = {
+  get(k, def = null) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+const FUNCOES = [
+  ['pastor', 'Pastores e obreiros', 'pastores', 'ti-user-star'],
+  ['diacono', 'Diáconos', 'diaconos', 'ti-heart-handshake'],
+  ['recepcao', 'Recepção', 'recepcao', 'ti-door'],
+  ['musico', 'Músicos', 'musicos', 'ti-guitar-pick'],
+  ['vocal', 'Vocal', 'vocal', 'ti-microphone-2'],
+  ['pregador', 'Pregadores', null, 'ti-book-2'],
+];
+const FUNC_NOME = {pastor: 'Pastor(a)', obreiro: 'Obreiro(a)', diacono: 'Diácono(isa)', recepcao: 'Recepção', musico: 'Músico', vocal: 'Vocal', pregador: 'Pregador'};
+const ERROS = {
+  LOGIN_INVALIDO: 'Celular ou senha não conferem.', BLOQUEADO: 'Muitas tentativas. Espere 10 minutos e tente de novo.',
+  TELEFONES_DIFERENTES: 'Os dois celulares não são iguais.', TELEFONE_NAO_CONFERE: 'Esse não é o celular desta conta.',
+  SENHAS_DIFERENTES: 'As duas senhas não são iguais.', SENHA_FRACA: 'Use uma senha com pelo menos 4 dígitos, diferente de 1234.',
+  SOMENTE_ADMIN: 'Só o administrador pode fazer isso.', DATA_OBRIGATORIA: 'Informe a data do culto.',
+  NOME_INVALIDO: 'Digite o nome da pessoa.', TELEFONE_INVALIDO: 'Celular inválido.', NAO_PODE_SE_REMOVER: 'Você não pode tirar o seu próprio acesso de admin.',
+  NAO_ENCONTRADO: 'Registro não encontrado.'
+};
+
+// ---------- API ----------
+const S = { token: store.get('dc_token'), user: store.get('dc_user'), pessoas: store.get('dc_pessoas', []), dash: null, mes: null };
+async function rpc(fn, args = {}, needAuth = true) {
+  if (needAuth) args = { p_token: S.token, ...args };
+  let res;
+  try {
+    res = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: { apikey: CFG.key, Authorization: `Bearer ${CFG.key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args)
+    });
+  } catch (e) { throw new Error('Sem conexão com a internet. Seus dados continuam salvos neste aparelho.'); }
+  const txt = await res.text();
+  let data = null; try { data = txt ? JSON.parse(txt) : null; } catch {}
+  if (!res.ok) {
+    const code = (data && data.message) || txt;
+    if (/SESSAO_EXPIRADA/.test(code)) { endSession(); throw new Error('Sua sessão terminou. Entre de novo; o rascunho foi guardado.'); }
+    const key = Object.keys(ERROS).find(k => code.includes(k));
+    throw new Error(key ? ERROS[key] : 'Algo deu errado. Tente de novo.');
+  }
+  return data;
+}
+function endSession() { S.token = null; S.user = null; store.del('dc_token'); store.del('dc_user'); go('#/login', true); }
+
+// ---------- UI helpers ----------
+function toast(msg, err) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : '');
+  t.innerHTML = `<i class="ti ${err ? 'ti-alert-circle' : 'ti-circle-check'}"></i>${esc(msg)}`;
+  document.body.appendChild(t); setTimeout(() => t.remove(), err ? 4200 : 2600);
+}
+function closeModal() { $('#layer').innerHTML = ''; }
+function confirmBox({ icon = 'ti-alert-triangle', tone = 'red', title, text, ok = 'Confirmar', okClass = 'danger', cancel = 'Cancelar' }) {
+  return new Promise(resolve => {
+    const bg = tone === 'red' ? 'var(--red-soft);color:var(--red)' : tone === 'green' ? 'var(--green-soft);color:var(--green)' : 'var(--blue-soft);color:var(--blue)';
+    $('#layer').innerHTML = `<div class="overlay"><div class="sheet" role="dialog" aria-modal="true">
+      <div class="big-ic" style="background:${bg}"><i class="ti ${icon}"></i></div>
+      <h3>${esc(title)}</h3><p class="c">${text}</p>
+      <button class="btn ${okClass}" data-ok>${esc(ok)}</button>
+      <button class="btn ghost" data-no>${esc(cancel)}</button></div></div>`;
+    const done = v => { closeModal(); resolve(v); };
+    $('#layer [data-ok]').onclick = () => done(true);
+    $('#layer [data-no]').onclick = () => done(false);
+    $('#layer .overlay').onclick = e => { if (e.target.classList.contains('overlay')) done(false); };
+  });
+}
+function sheet(html, onMount) {
+  $('#layer').innerHTML = `<div class="overlay"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  $('#layer .overlay').onclick = e => { if (e.target.classList.contains('overlay')) closeModal(); };
+  onMount && onMount($('#layer .sheet'));
+}
+function header({ title, sub, back, right = '' , progress }) {
+  const left = back ? `<button class="back" aria-label="Voltar" data-back="${back}"><i class="ti ti-arrow-left"></i></button>` : `<img class="logo" src="logo.png" alt="">`;
+  return `<header class="top">${left}<h1>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</h1>${right}
+    ${progress != null ? `<div class="progress"><i style="width:${progress}%"></i></div>` : ''}</header>`;
+}
+function avatarBtn() { return `<a class="avatar" href="#/perfil" aria-label="Seu perfil">${esc(initials(S.user?.nome))}</a>`; }
+function nav(active) {
+  const last = S.user?.is_admin ? ['#/admin', 'ti-shield-check', 'Admin', 'admin'] : ['#/perfil', 'ti-user-circle', 'Perfil', 'perfil'];
+  const items = [['#/inicio', 'ti-home', 'Início', 'inicio'], ['#/historico', 'ti-history', 'Histórico', 'historico'],
+    ['#/culto/novo', 'ti-plus', 'Registrar', 'novo', 'fab'], ['#/pessoas', 'ti-users', 'Pessoas', 'pessoas'], last];
+  return `<nav class="nav"><div class="in">${items.map(([h, i, l, k, c]) => `<a href="${h}" class="${c || ''} ${active === k ? 'on' : ''}"><i class="ti ${i}"></i>${l}</a>`).join('')}</div></nav>`;
+}
+function mount(html, { navKey, noNav } = {}) {
+  closeModal();
+  const root = $('#root');
+  root.innerHTML = `<div class="app ${noNav ? 'nonav' : ''}">${html}</div>${noNav ? '' : nav(navKey)}`;
+  root.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { if (history.length > 1 && S.cameFromApp) history.back(); else go(b.dataset.back, true); });
+  window.scrollTo(0, 0);
+}
+function go(hash, replace) { if (replace) { history.replaceState(null, '', hash); route(); } else location.hash = hash; }
+
+async function loadPessoas(force) {
+  if (!force && S.pessoas.length && S.pessoasAt && Date.now() - S.pessoasAt < 60000) return S.pessoas;
+  try { S.pessoas = await rpc('dc_pessoas_listar') || []; S.pessoasAt = Date.now(); store.set('dc_pessoas', S.pessoas); } catch (e) { if (!S.pessoas.length) throw e; }
+  return S.pessoas;
+}
+
+// ---------- autocomplete ----------
+function suggest(q, role, exclude = []) {
+  const f = fold(q).trim(); const cf = coreName(q);
+  const ex = new Set(exclude.map(fold));
+  let list = S.pessoas.filter(p => !ex.has(fold(p.nome)));
+  if (f) list = list.filter(p => { const n = fold(p.nome), c = coreName(p.nome); return n.includes(f) || c.startsWith(cf) || c.split(' ').some(w => w.startsWith(cf)); });
+  list.sort((a, b) => {
+    const ra = role && a.funcoes.includes(role) ? 0 : 1, rb = role && b.funcoes.includes(role) ? 0 : 1;
+    if (ra !== rb) return ra - rb;
+    const sa = coreName(a.nome).startsWith(cf) ? 0 : 1, sb = coreName(b.nome).startsWith(cf) ? 0 : 1;
+    return sa - sb || a.nome.localeCompare(b.nome);
+  });
+  if (!f && role) list = list.filter(p => p.funcoes.includes(role));
+  return list.slice(0, 8);
+}
+function hl(nome, q) {
+  const cf = coreName(q); if (!cf) return esc(nome);
+  const i = fold(nome).indexOf(cf); if (i < 0) return esc(nome);
+  return esc(nome.slice(0, i)) + '<b>' + esc(nome.slice(i, i + cf.length)) + '</b>' + esc(nome.slice(i + cf.length));
+}
+// campo de nomes (vários) ou único
+function attachAC(input, { role, getExclude = () => [], onPick, allowNew = true }) {
+  const wrap = input.closest('.ac'); let box = null, idx = -1, items = [];
+  const close = () => { box && box.remove(); box = null; idx = -1; };
+  const render = () => {
+    const q = input.value; items = suggest(q, role, getExclude());
+    const exact = items.some(p => fold(p.nome) === fold(q).trim() || coreName(p.nome) === coreName(q));
+    close(); if (!q.trim() && !items.length) return;
+    box = document.createElement('div'); box.className = 'ac-list';
+    box.innerHTML = items.map((p, i) => `<button type="button" data-i="${i}"><i class="ti ti-user" style="color:var(--faint)"></i><span>${hl(p.nome, q)}</span><small>${esc(p.funcoes.map(x => FUNC_NOME[x] || x).slice(0, 2).join(' · '))}</small></button>`).join('')
+      + (allowNew && q.trim().length > 1 && !exact ? `<button type="button" class="new" data-new><i class="ti ti-plus"></i><span>Adicionar “${esc(q.trim())}”</span></button>` : '');
+    if (!box.innerHTML) { box = null; return; }
+    wrap.appendChild(box);
+    box.querySelectorAll('button').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
+    box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { const p = items[+b.dataset.i]; close(); onPick(p.nome, false); });
+    const nb = box.querySelector('[data-new]'); if (nb) nb.onclick = () => { const v = input.value.trim(); close(); onPick(v, true); };
+  };
+  input.addEventListener('input', render);
+  input.addEventListener('focus', render);
+  input.addEventListener('blur', () => setTimeout(close, 150));
+  input.addEventListener('keydown', e => {
+    const btns = box ? [...box.querySelectorAll('button')] : [];
+    if (e.key === 'ArrowDown' && btns.length) { e.preventDefault(); idx = (idx + 1) % btns.length; btns.forEach((b, i) => b.classList.toggle('act', i === idx)); }
+    else if (e.key === 'ArrowUp' && btns.length) { e.preventDefault(); idx = (idx - 1 + btns.length) % btns.length; btns.forEach((b, i) => b.classList.toggle('act', i === idx)); }
+    else if (e.key === 'Enter' || e.key === ',') {
+      if (!input.value.trim() && e.key === 'Enter') return;
+      e.preventDefault();
+      if (idx >= 0 && btns[idx]) btns[idx].click();
+      else if (items[0] && coreName(items[0].nome).startsWith(coreName(input.value))) { const n = items[0].nome; close(); onPick(n, false); }
+      else if (input.value.trim() && allowNew) { const v = input.value.trim(); close(); onPick(v, true); }
+    }
+  });
+}
+async function addPessoaNova(nome, role) {
+  const fl = FUNCOES.find(f => f[0] === role);
+  const ok = await confirmBox({ icon: 'ti-user-plus', tone: 'blue', title: `Adicionar ${nome}?`, okClass: 'primary', ok: 'Sim, adicionar',
+    text: `“${esc(nome)}” ainda não está na lista${fl ? ` de <b>${esc(fl[1].toLowerCase())}</b>` : ''}. Ela passa a aparecer nas sugestões para todos. O admin verá que você adicionou.` });
+  if (!ok) return null;
+  try { const p = await rpc('dc_pessoa_salvar', { p_id: null, p_nome: nome, p_funcoes: role ? [role] : [] }); await loadPessoas(true); toast(`${p.nome} adicionado(a)`); return p.nome; }
+  catch (e) { toast(e.message, true); return null; }
+}
+
+// ---------- LOGIN ----------
+function viewLogin() {
+  mount(`<div class="login">
+    <div class="brand"><img src="logo.png" alt="IEQ 3 Pinheiros"><h1>Diário de Culto</h1><p>IEQ 3 Pinheiros</p></div>
+    <form id="f" class="card" autocomplete="on" novalidate>
+      <label class="label" for="tel">Celular</label>
+      <input class="input" id="tel" inputmode="numeric" autocomplete="tel" placeholder="(41) 99999-9999" value="${esc(maskTel(store.get('dc_lasttel') || ''))}">
+      <label class="label" for="pw">Senha</label>
+      <div class="pw"><input class="input" id="pw" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Sua senha"><button type="button" aria-label="Mostrar senha" id="eye"><i class="ti ti-eye"></i></button></div>
+      <div id="err"></div>
+      <button class="btn primary" style="margin-top:16px" id="go"><i class="ti ti-login-2"></i>Entrar</button>
+      <p class="hint" style="text-align:center;margin-top:14px">Primeiro acesso? Entre com a senha provisória que você recebeu. Depois você cria a sua.</p>
+    </form></div>`, { noNav: true });
+  const tel = $('#tel'), pw = $('#pw');
+  tel.oninput = () => tel.value = maskTel(tel.value);
+  $('#eye').onclick = () => { pw.type = pw.type === 'password' ? 'text' : 'password'; $('#eye i').className = 'ti ' + (pw.type === 'password' ? 'ti-eye' : 'ti-eye-off'); };
+  if (tel.value) pw.focus();
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); $('#err').innerHTML = '';
+    if (tel.value.replace(/\D/g, '').length < 10) return showErr('Digite o celular com DDD.');
+    if (!pw.value) return showErr('Digite a senha.');
+    const b = $('#go'); b.disabled = true; b.innerHTML = 'Entrando…';
+    try {
+      const r = await rpc('dc_login', { p_telefone: tel.value, p_senha: pw.value }, false);
+      S.token = r.token; S.user = r.usuario; store.set('dc_token', r.token); store.set('dc_user', r.usuario); store.set('dc_lasttel', tel.value);
+      loadPessoas(true).catch(() => {});
+      go(r.usuario.precisa_trocar ? '#/senha' : (S.afterLogin || '#/inicio'), true);
+    } catch (er) { showErr(er.message); b.disabled = false; b.innerHTML = '<i class="ti ti-login-2"></i>Entrar'; }
+  };
+  function showErr(m) { $('#err').innerHTML = `<div class="err-msg"><i class="ti ti-alert-circle"></i>${esc(m)}</div>`; }
+}
+
+// ---------- TROCAR SENHA (1º acesso e perfil) ----------
+function viewSenha() {
+  const forced = S.user?.precisa_trocar;
+  mount(`${header({ title: forced ? 'Crie sua senha' : 'Trocar senha', back: forced ? null : '#/perfil' })}
+  <div class="page">
+    ${forced ? `<div class="card" style="background:var(--blue-soft);border-color:#CFE0F6"><b>Olá, ${esc(S.user.nome)}!</b><div class="small muted" style="margin-top:4px">Você entrou com a senha provisória. Para continuar, confirme seu celular e crie uma senha só sua.</div></div>` : ''}
+    <form class="card" id="f" novalidate>
+      <label class="label">Celular</label><input class="input" id="t1" inputmode="numeric" placeholder="(41) 99999-9999">
+      <label class="label">Confirme o celular</label><input class="input" id="t2" inputmode="numeric" placeholder="Digite de novo">
+      <label class="label">Nova senha</label><div class="pw"><input class="input" id="s1" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Mínimo 4 dígitos"><button type="button" class="eye" aria-label="Mostrar"><i class="ti ti-eye"></i></button></div>
+      <label class="label">Confirme a senha</label><div class="pw"><input class="input" id="s2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Digite de novo"><button type="button" class="eye" aria-label="Mostrar"><i class="ti ti-eye"></i></button></div>
+      <div id="err"></div>
+      <button class="btn primary" style="margin-top:16px" id="go"><i class="ti ti-check"></i>Salvar ${forced ? 'e entrar' : 'nova senha'}</button>
+      ${forced ? `<button type="button" class="btn ghost" style="margin-top:8px" id="sair">Sair</button>` : ''}
+    </form></div>`, { noNav: forced, navKey: 'perfil' });
+  ['t1', 't2'].forEach(id => $('#' + id).oninput = e => { e.target.value = maskTel(e.target.value); check(); });
+  ['s1', 's2'].forEach(id => $('#' + id).oninput = check);
+  document.querySelectorAll('.eye').forEach(b => b.onclick = () => { const i = b.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password'; });
+  if ($('#sair')) $('#sair').onclick = () => { rpc('dc_logout').catch(() => {}); endSession(); };
+  function check() {
+    const t1 = $('#t1').value, t2 = $('#t2').value, s1 = $('#s1').value, s2 = $('#s2').value;
+    $('#t2').classList.toggle('err', t2.length >= 14 && t1 !== t2);
+    $('#s2').classList.toggle('err', s2.length >= s1.length && s2 && s1 !== s2);
+  }
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); const err = m => $('#err').innerHTML = `<div class="err-msg"><i class="ti ti-alert-circle"></i>${esc(m)}</div>`;
+    const t1 = $('#t1').value, t2 = $('#t2').value, s1 = $('#s1').value, s2 = $('#s2').value;
+    if (t1.replace(/\D/g, '').length < 10) return err('Digite o celular com DDD.');
+    if (t1 !== t2) return err(ERROS.TELEFONES_DIFERENTES);
+    if (s1.length < 4) return err('A senha precisa ter pelo menos 4 dígitos.');
+    if (s1 !== s2) return err(ERROS.SENHAS_DIFERENTES);
+    try { const u = await rpc('dc_trocar_senha', { p_tel1: t1, p_tel2: t2, p_senha1: s1, p_senha2: s2 }); S.user = u; store.set('dc_user', u); toast('Senha salva'); go('#/inicio', true); }
+    catch (er) { err(er.message); }
+  };
+}
+
+// ---------- INÍCIO / DASHBOARD ----------
+async function viewInicio() {
+  if (!S.mes) { const d = new Date(); S.mes = { a: d.getFullYear(), m: d.getMonth() + 1 }; }
+  const { a, m } = S.mes;
+  mount(`${header({ title: `Olá, ${S.user.nome.split(' ').slice(-1)[0]}`, sub: 'Diário de Culto · IEQ 3 Pinheiros', right: avatarBtn() })}
+  <div class="page">
+    <div class="monthbar"><button aria-label="Mês anterior" id="prev"><i class="ti ti-chevron-left"></i></button><b>${MESES[m - 1]} ${a}</b><button aria-label="Próximo mês" id="next"><i class="ti ti-chevron-right"></i></button></div>
+    <div id="dash"><div class="kpis">${'<div class="skel" style="height:92px"></div>'.repeat(4)}</div><div class="skel" style="height:190px"></div></div>
+  </div>`, { navKey: 'inicio' });
+  $('#prev').onclick = () => { S.mes = m === 1 ? { a: a - 1, m: 12 } : { a, m: m - 1 }; viewInicio(); };
+  $('#next').onclick = () => { S.mes = m === 12 ? { a: a + 1, m: 1 } : { a, m: m + 1 }; viewInicio(); };
+  let d;
+  try { d = await rpc('dc_dashboard', { p_ano: a, p_mes: m }); } catch (e) { $('#dash').innerHTML = `<div class="card empty"><i class="ti ti-wifi-off"></i><p>${esc(e.message)}</p><button class="btn soft sm" onclick="route()">Tentar de novo</button></div>`; return; }
+  if (!$('#dash')) return;
+  const M = d.mes, serie = d.serie || [];
+  const max = Math.max(1, ...serie.map(s => s.media));
+  const fin = d.financeiro;
+  $('#dash').innerHTML = `
+    <div class="kpis">
+      <div class="kpi blue"><div class="k-l"><i class="ti ti-calendar-event"></i>Cultos no mês</div><div class="k-v">${M.cultos}</div><div class="k-s">${d.ano.cultos} no ano</div></div>
+      <div class="kpi"><div class="k-l"><i class="ti ti-users-group"></i>Média de pessoas</div><div class="k-v">${M.media}</div><div class="k-s">maior culto: ${M.maior}</div></div>
+      <div class="kpi"><div class="k-l"><i class="ti ti-user-plus"></i>Visitantes</div><div class="k-v">${M.visitantes}</div><div class="k-s">${d.ano.visitantes} no ano</div></div>
+      <div class="kpi"><div class="k-l"><i class="ti ti-heart"></i>Conversões</div><div class="k-v">${M.conversoes}</div><div class="k-s">${d.ano.conversoes} no ano</div></div>
+    </div>
+    ${fin ? `<div class="card"><h2><i class="ti ti-lock"></i>Financeiro do mês <span class="pill" style="margin-left:auto">só admin</span></h2>
+      <div class="grid2"><div><div class="small muted">Dízimos</div><b style="font-size:18px">${brl(fin.dizimos)}</b></div><div><div class="small muted">Ofertas</div><b style="font-size:18px">${brl(fin.ofertas)}</b></div>
+      <div><div class="small muted">Missões</div><b>${brl(fin.missoes)}</b></div><div><div class="small muted">Primícias</div><b>${brl(fin.primicias)}</b></div></div>
+      <div class="total-box"><span>Total</span><b>${brl(+fin.dizimos + +fin.ofertas + +fin.missoes + +fin.primicias)}</b></div></div>` : ''}
+    <div class="card"><h2><i class="ti ti-chart-bar"></i>Média de pessoas por culto</h2>
+      ${serie.length ? `<div class="bars">${serie.map(s => { const [yy, mm] = s.mes.split('-').map(Number); const on = yy === a && mm === m; return `<div class="b ${on ? 'on' : ''}"><em>${s.media}</em><i style="height:${Math.round(s.media / max * 100)}%"></i><span>${MES3[mm - 1]}</span></div>`; }).join('')}</div>` : '<div class="empty small">Sem cultos neste período.</div>'}
+    </div>
+    <div class="card"><h2><i class="ti ti-coin"></i>Dizimistas de ${MESES[m - 1]} <span class="pill" style="margin-left:auto">${d.dizimistas.length}</span></h2>
+      ${d.dizimistas.length ? `<div class="chips">${d.dizimistas.map(n => `<span class="chip">${esc(n)}</span>`).join('')}</div>` : '<div class="muted small">Nenhum dizimista registrado neste mês.</div>'}
+    </div>
+    <div class="card"><h2><i class="ti ti-sparkles"></i>Registros especiais</h2>
+      <div class="grid2 small">
+        ${[['Conversões', M.conversoes, 'ti-heart'], ['Reconciliações', M.reconciliacoes, 'ti-arrows-join'], ['Batismo no Espírito', M.batismos, 'ti-flame'], ['Apresentação de crianças', M.apresentacoes, 'ti-baby-carriage'], ['Testemunhos', M.testemunhos, 'ti-message-heart'], ['Crianças (total)', M.criancas, 'ti-mood-kid']]
+          .map(([l, v, i]) => `<div class="row" style="gap:8px"><span class="ic" style="width:34px;height:34px;font-size:17px;flex:0 0 34px"><i class="ti ${i}"></i></span><div><b style="font-size:16px">${v}</b><div class="muted" style="font-size:12px">${l}</div></div></div>`).join('')}
+      </div></div>
+    <div class="card"><h2><i class="ti ti-users"></i>Quem mais serviu no mês</h2>
+      ${d.equipe.length ? `<div class="list">${d.equipe.map(e => `<div class="item"><span class="ic" style="font-size:13px;font-weight:800">${esc(initials(e.nome))}</span><div class="main"><div class="t">${esc(e.nome)}</div></div><span class="pill">${e.vezes} culto${e.vezes > 1 ? 's' : ''}</span></div>`).join('')}</div>` : '<div class="muted small">Sem registros.</div>'}
+    </div>
+    ${d.pregadores.length ? `<div class="card"><h2><i class="ti ti-book-2"></i>Pregadores do mês</h2><div class="chips">${d.pregadores.map(p => `<span class="chip">${esc(p.nome)} · ${p.vezes}</span>`).join('')}</div></div>` : ''}
+    <div class="card"><h2><i class="ti ti-clock"></i>Últimos cultos <a href="#/historico" class="pill" style="margin-left:auto;text-decoration:none;color:var(--blue)">ver todos</a></h2>
+      <div class="list">${d.ultimos.map(cultoItem).join('') || '<div class="muted small">Nenhum culto ainda.</div>'}</div></div>`;
+}
+function cultoItem(c) {
+  const dt = pDate(c.data || c.data_culto);
+  const total = c.total ?? c.total_pessoas;
+  return `<a class="item" href="#/culto/${c.id}" style="text-decoration:none;color:inherit">
+    <div class="date-box"><b>${dt.getDate()}</b><span>${MES3[dt.getMonth()]}</span></div>
+    <div class="main"><div class="t">${esc(c.pregador || 'Culto')}</div><div class="s">${SEMANA[dt.getDay()]}${(c.hora || c.hora_culto) ? ' · ' + String(c.hora || c.hora_culto).slice(0, 5) : ''} · ${c.visitantes} visitante${c.visitantes == 1 ? '' : 's'}</div></div>
+    <span class="pill"><i class="ti ti-users" style="font-size:13px"></i> ${total}</span></a>`;
+}
+
+// ---------- HISTÓRICO ----------
+async function viewHistorico() {
+  mount(`${header({ title: 'Histórico de cultos', right: avatarBtn() })}
+  <div class="page">
+    <div class="search"><i class="ti ti-search"></i><input class="input" id="q" placeholder="Buscar por pregador ou pessoa" value="${esc(S.histQ || '')}"></div>
+    <div class="card" style="padding:4px 16px"><div class="list" id="lst"><div class="skel" style="height:60px;margin:12px 0"></div><div class="skel" style="height:60px;margin:12px 0"></div></div></div>
+    <button class="btn ghost" id="more" style="display:none">Carregar mais</button>
+  </div>`, { navKey: 'historico' });
+  let last = null, t;
+  const load = async (append) => {
+    try {
+      const rows = await rpc('dc_cultos_listar', { p_limite: 30, p_antes: append ? last : null, p_busca: S.histQ || null });
+      if (!$('#lst')) return;
+      const html = rows.map(cultoItem).join('');
+      if (append) $('#lst').insertAdjacentHTML('beforeend', html); else $('#lst').innerHTML = html || '<div class="empty"><i class="ti ti-search"></i><p>Nada encontrado.</p></div>';
+      if (rows.length) last = rows[rows.length - 1].data_culto;
+      $('#more').style.display = rows.length === 30 ? 'flex' : 'none';
+    } catch (e) { toast(e.message, true); }
+  };
+  $('#q').oninput = e => { clearTimeout(t); t = setTimeout(() => { S.histQ = e.target.value.trim(); last = null; load(false); }, 350); };
+  $('#more').onclick = () => load(true);
+  load(false);
+}
+
+// ---------- DETALHE ----------
+async function viewDetalhe(id) {
+  mount(`${header({ title: 'Detalhes do culto', back: '#/historico' })}<div class="page" id="pg"><div class="skel" style="height:300px"></div></div>`, { navKey: 'historico' });
+  let c; try { c = await rpc('dc_culto_get', { p_id: id }); } catch (e) { $('#pg').innerHTML = `<div class="card empty"><p>${esc(e.message)}</p></div>`; return; }
+  const dt = pDate(c.data_culto); const adm = S.user.is_admin;
+  const eq = FUNCOES.filter(f => f[2]).map(([, l, k, i]) => c[k].length ? `<div style="margin-bottom:12px"><div class="label" style="margin:0 0 6px"><i class="ti ${i}"></i> ${l}</div><div class="chips">${c[k].map(n => `<span class="chip">${esc(n)}</span>`).join('')}</div></div>` : '').join('');
+  $('#pg').innerHTML = `
+    <div class="card"><div class="row" style="align-items:flex-start"><div class="date-box" style="flex:0 0 56px"><b>${dt.getDate()}</b><span>${MES3[dt.getMonth()]}</span></div>
+      <div style="flex:1"><b style="font-size:18px">${esc(c.pregador || 'Culto')}</b><div class="muted small" style="text-transform:capitalize">${SEMANA[dt.getDay()]}, ${fmtDate(c.data_culto)}${c.hora_culto ? ' · ' + c.hora_culto.slice(0, 5) : ''}</div></div></div></div>
+    <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+      ${[['Total', c.total_pessoas], ['Adultos', c.adultos], ['Crianças', c.criancas], ['Visitantes', c.visitantes]].map(([l, v], i) => `<div class="kpi ${i ? '' : 'blue'}" style="padding:10px"><div class="k-l" style="font-size:11px">${l}</div><div class="k-v" style="font-size:22px">${v}</div></div>`).join('')}
+    </div>
+    <div class="card"><h2><i class="ti ti-users"></i>Equipe de serviço</h2>${eq || '<div class="muted small">Não informado.</div>'}</div>
+    <div class="card"><h2><i class="ti ti-coin"></i>Dizimistas ${adm ? '' : '<span class="pill" style="margin-left:auto">valores só admin</span>'}</h2>
+      ${c.dizimistas.length ? (adm ? `<div class="list">${c.dizimistas.map(z => `<div class="item"><div class="main t">${esc(z.nome)}</div><b>${z.valor != null ? brl(z.valor) : '—'}</b></div>`).join('')}</div>` : `<div class="chips">${c.dizimistas.map(z => `<span class="chip">${esc(z.nome)}</span>`).join('')}</div>`) : '<div class="muted small">Nenhum.</div>'}
+      ${adm ? `<dl class="detail" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px;display:grid;grid-template-columns:auto 1fr;gap:8px 14px"><dt>Dízimos</dt><dd>${brl(c.dizimos_total)}</dd><dt>Ofertas</dt><dd>${brl(c.ofertas)}</dd><dt>Missões</dt><dd>${brl(c.missoes)}</dd><dt>Primícias</dt><dd>${brl(c.primicias)}</dd></dl>` : ''}
+    </div>
+    <div class="card detail"><h2><i class="ti ti-sparkles"></i>Registros especiais</h2><dl>
+      <dt>Conversões</dt><dd>${c.conversao}</dd><dt>Reconciliações</dt><dd>${c.reconciliacao}</dd><dt>Batismo no Espírito</dt><dd>${c.batismo}</dd><dt>Apresentação de crianças</dt><dd>${c.apresentacao}</dd><dt>Testemunhos</dt><dd>${c.testemunho}</dd></dl>
+      ${c.observacoes ? `<div class="hint" style="margin-top:12px;white-space:pre-wrap">${esc(c.observacoes)}</div>` : ''}</div>
+    <div class="card detail"><dl><dt>Preenchido e conferido por</dt><dd>${esc(c.conferido_por || '—')}</dd>${c.criado_por_nome ? `<dt>Registrado no app por</dt><dd>${esc(c.criado_por_nome)}</dd>` : ''}<dt>Origem</dt><dd>${c.origem === 'planilha' ? 'Planilha antiga' : 'App'}</dd></dl></div>
+    <a class="btn primary" href="#/culto/${c.id}/editar" style="text-decoration:none"><i class="ti ti-edit"></i>Editar culto</a>
+    ${adm ? `<button class="btn ghost" id="del" style="margin-top:8px;color:var(--red)"><i class="ti ti-trash"></i>Excluir culto</button>` : ''}`;
+  if ($('#del')) $('#del').onclick = async () => {
+    if (!await confirmBox({ icon: 'ti-trash', title: 'Excluir este culto?', ok: 'Sim, excluir', text: `O culto de <b>${fmtDate(c.data_culto)}</b> será apagado com os dizimistas. Isso não pode ser desfeito.` })) return;
+    try { await rpc('dc_culto_excluir', { p_id: c.id }); toast('Culto excluído'); go('#/historico', true); } catch (e) { toast(e.message, true); }
+  };
+}
+
+// ---------- REGISTRAR / EDITAR CULTO (assistente) ----------
+const STEPS = [['Culto', 'ti-calendar'], ['Presença', 'ti-users-group'], ['Equipe', 'ti-users'], ['Finanças', 'ti-coin'], ['Especiais', 'ti-sparkles'], ['Revisar', 'ti-checklist']];
+const draftKey = id => `dc_draft_${S.user?.id}_${id || 'novo'}`;
+function emptyCulto() {
+  const d = new Date(); const h = d.getDay() === 0 ? '18:00' : '20:00';
+  return { data_culto: todayISO(), hora_culto: h, pregador: '', visitantes: 0, criancas: 0, adultos: 0, pastores: [], diaconos: [], recepcao: [], musicos: [], vocal: [],
+    dizimistas: [], ofertas: '', missoes: '', primicias: '', apresentacao: 0, batismo: 0, conversao: 0, reconciliacao: 0, testemunho: 0, observacoes: '', conferido_por: S.user?.nome || '' };
+}
+let W = null; // estado do assistente
+async function viewCulto(id, step) {
+  const key = draftKey(id);
+  if (!W || W.key !== key) {
+    let data = store.get(key);
+    if (!data) {
+      if (id) {
+        mount(`${header({ title: 'Carregando…', back: `#/culto/${id}` })}<div class="page"><div class="skel" style="height:300px"></div></div>`, { noNav: true });
+        try { const c = await rpc('dc_culto_get', { p_id: id }); data = { ...c, hora_culto: (c.hora_culto || '').slice(0, 5), dizimistas: c.dizimistas.map(z => ({ nome: z.nome, valor: z.valor ?? '' })) }; }
+        catch (e) { toast(e.message, true); return go('#/historico', true); }
+      } else data = emptyCulto();
+    }
+    W = { key, id, data, finLocked: !!id && !S.user.is_admin };
+    loadPessoas().catch(() => {});
+  }
+  step = Math.min(Math.max(+step || 1, 1), 6);
+  const c = W.data; const saveDraft = () => { store.set(key, c); const s = $('#svd'); if (s) s.style.opacity = 1; };
+  const backTo = step > 1 ? `#/culto/${id ? id + '/editar' : 'novo'}/${step - 1}` : (id ? `#/culto/${id}` : '#/inicio');
+  mount(`${header({ title: id ? 'Editar culto' : 'Registrar culto', sub: `Passo ${step} de 6 · ${STEPS[step - 1][0]}`, back: backTo, progress: step / 6 * 100 })}
+  <div class="page" style="padding-bottom:100px">
+    <div class="steps">${STEPS.map(([l, i], n) => `<button data-s="${n + 1}" class="${n + 1 === step ? 'on' : n + 1 < step ? 'ok' : ''}"><i class="ti ${n + 1 < step ? 'ti-circle-check' : i}"></i>${l}</button>`).join('')}</div>
+    <div class="saved" id="svd" style="opacity:${store.get(key) ? 1 : 0}"><i class="ti ti-device-floppy"></i>Rascunho salvo neste aparelho</div>
+    <div id="body"></div>
+  </div>
+  <div class="wiz-foot"><div class="in">
+    <button class="btn ghost" id="bk"><i class="ti ti-arrow-left"></i>${step > 1 ? 'Voltar' : 'Sair'}</button>
+    <button class="btn primary" id="nx">${step < 6 ? `Próximo<i class="ti ti-arrow-right"></i>` : `<i class="ti ti-check"></i>${id ? 'Salvar alterações' : 'Registrar culto'}`}</button>
+  </div></div>`, { noNav: true });
+  const stepUrl = n => `#/culto/${id ? id + '/editar' : 'novo'}/${n}`;
+  document.querySelectorAll('.steps [data-s]').forEach(b => b.onclick = () => { if (validate(step)) go(stepUrl(b.dataset.s), true); });
+  $('#bk').onclick = () => go(backTo, true);
+  $('#nx').onclick = () => { if (!validate(step)) return; if (step < 6) go(stepUrl(step + 1)); else salvar(); };
+  const B = $('#body');
+
+  function validate(s) {
+    if (s === 1 && !c.data_culto) { toast('Informe a data do culto', true); return false; }
+    return true;
+  }
+  function counter(k, label, sub) {
+    return `<div class="counter"><div class="cl">${label}${sub ? `<small>${sub}</small>` : ''}</div><div class="cc"><button type="button" data-m="${k}" aria-label="Menos">−</button><input inputmode="numeric" data-k="${k}" value="${c[k]}"><button type="button" data-p="${k}" aria-label="Mais">+</button></div></div>`;
+  }
+  function bindCounters(after) {
+    B.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { c[b.dataset.m] = Math.max(0, (+c[b.dataset.m] || 0) - 1); B.querySelector(`[data-k="${b.dataset.m}"]`).value = c[b.dataset.m]; saveDraft(); after && after(); });
+    B.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { c[b.dataset.p] = (+c[b.dataset.p] || 0) + 1; B.querySelector(`[data-k="${b.dataset.p}"]`).value = c[b.dataset.p]; saveDraft(); after && after(); });
+    B.querySelectorAll('[data-k]').forEach(i => { i.oninput = () => { i.value = i.value.replace(/\D/g, '').slice(0, 4); c[i.dataset.k] = +i.value || 0; saveDraft(); after && after(); }; i.onfocus = () => i.select(); });
+  }
+
+  if (step === 1) {
+    B.innerHTML = `<div class="card"><h2><i class="ti ti-calendar"></i>Quando foi o culto?</h2>
+      <label class="label">Data do culto</label><input type="date" class="input" id="dt" value="${esc(c.data_culto)}" max="${todayISO()}">
+      <div class="quick"><button type="button" data-d="0">Hoje</button><button type="button" data-d="1">Ontem</button></div>
+      <label class="label">Hora de início</label><input type="time" class="input" id="hr" value="${esc(c.hora_culto || '')}">
+      <div class="quick">${['09:00', '18:00', '19:30', '20:00'].map(h => `<button type="button" data-h="${h}">${h}</button>`).join('')}</div></div>
+      <div class="card"><h2><i class="ti ti-book-2"></i>Quem pregou?</h2>
+      <div class="ac"><input class="input" id="pr" placeholder="Comece a digitar o nome" value="${esc(c.pregador || '')}" autocomplete="off"></div>
+      <div class="hint">Toque no nome sugerido. Se não estiver na lista, pode digitar o nome completo.</div></div>`;
+    $('#dt').onchange = e => { c.data_culto = e.target.value; saveDraft(); };
+    B.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const d = new Date(); d.setDate(d.getDate() - +b.dataset.d); c.data_culto = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; $('#dt').value = c.data_culto; saveDraft(); });
+    $('#hr').onchange = e => { c.hora_culto = e.target.value; saveDraft(); };
+    B.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { c.hora_culto = b.dataset.h; $('#hr').value = c.hora_culto; saveDraft(); });
+    const pr = $('#pr'); pr.oninput = () => { c.pregador = pr.value; saveDraft(); };
+    attachAC(pr, { role: 'pregador', allowNew: false, onPick: n => { pr.value = n; c.pregador = n; saveDraft(); pr.blur(); } });
+  }
+  if (step === 2) {
+    B.innerHTML = `<div class="card"><h2><i class="ti ti-users-group"></i>Quantas pessoas vieram?</h2>
+      ${counter('adultos', 'Adultos', 'Membros e congregados')}${counter('criancas', 'Crianças', '0 a 10 anos')}${counter('visitantes', 'Visitantes', 'Primeira vez ou de fora')}
+      <div class="total-box"><span>Total de pessoas</span><b id="tot">0</b></div></div>`;
+    const upd = () => $('#tot').textContent = (+c.adultos || 0) + (+c.criancas || 0) + (+c.visitantes || 0);
+    bindCounters(upd); upd();
+  }
+  if (step === 3) {
+    B.innerHTML = FUNCOES.filter(f => f[2]).map(([role, label, k, icon]) => `<div class="card"><h2><i class="ti ${icon}"></i>${label}</h2>
+      <div class="ac"><div class="tagbox" data-box="${k}">${c[k].map((n, i) => `<span class="chip">${esc(n)}<button type="button" data-rm="${k}:${i}" aria-label="Tirar ${esc(n)}"><i class="ti ti-x"></i></button></span>`).join('')}
+      <input data-in="${k}" data-role="${role}" placeholder="${c[k].length ? 'Adicionar mais…' : 'Digite o nome…'}" autocomplete="off"></div></div></div>`).join('')
+      + `<div class="hint" style="text-align:center">Digite as primeiras letras e toque no nome. Toque no × para tirar.</div>`;
+    B.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.rm.split(':'); c[k].splice(+i, 1); saveDraft(); redraw(k); });
+    B.querySelectorAll('[data-in]').forEach(inp => {
+      const k = inp.dataset.in, role = inp.dataset.role;
+      attachAC(inp, { role, getExclude: () => c[k], onPick: async (nome, isNew) => {
+        if (isNew) { const n = await addPessoaNova(nome, role); if (!n) return; nome = n; }
+        if (!c[k].some(x => fold(x) === fold(nome))) c[k].push(nome);
+        saveDraft(); redraw(k, true);
+      }});
+    });
+    function redraw(k, refocus) { viewCulto(id, 3).then(() => { if (refocus) { const i = document.querySelector(`[data-in="${k}"]`); i && i.focus(); } }); }
+  }
+  if (step === 4) {
+    if (W.finLocked) {
+      B.innerHTML = `<div class="lock"><i class="ti ti-lock" style="font-size:22px"></i>O financeiro deste culto já foi lançado. Só o administrador pode alterar valores e dizimistas.</div>
+        <div class="card" style="margin-top:12px"><h2><i class="ti ti-coin"></i>Dizimistas</h2>${c.dizimistas.length ? `<div class="chips">${c.dizimistas.map(z => `<span class="chip">${esc(z.nome)}</span>`).join('')}</div>` : '<div class="muted small">Nenhum.</div>'}</div>`;
+    } else {
+      if (!c.dizimistas.length) c.dizimistas.push({ nome: '', valor: '' });
+      B.innerHTML = `<div class="card"><h2><i class="ti ti-coin"></i>Dizimistas</h2>
+        <div id="dz">${c.dizimistas.map((z, i) => `<div class="diz-row"><div class="ac"><input class="input" data-zn="${i}" placeholder="Nome" value="${esc(z.nome)}" autocomplete="off"></div>
+          <div class="money"><input class="input" data-zv="${i}" inputmode="decimal" placeholder="0,00" value="${z.valor !== '' && z.valor != null ? esc(String(z.valor).replace('.', ',')) : ''}"></div>
+          <button type="button" class="x" data-zx="${i}" aria-label="Remover"><i class="ti ti-trash"></i></button></div>`).join('')}</div>
+        <button type="button" class="btn soft sm" id="addz" style="width:100%"><i class="ti ti-plus"></i>Adicionar dizimista</button>
+        <div class="total-box"><span>Total de dízimos</span><b id="tz">R$ 0,00</b></div></div>
+        <div class="card"><h2><i class="ti ti-gift"></i>Ofertas</h2>
+          <label class="label">Ofertas gerais</label><div class="money"><input class="input" data-f="ofertas" inputmode="decimal" placeholder="0,00" value="${esc(String(c.ofertas ?? '').replace('.', ','))}"></div>
+          <div class="grid2"><div><label class="label">Missões</label><div class="money"><input class="input" data-f="missoes" inputmode="decimal" placeholder="0,00" value="${esc(String(c.missoes ?? '').replace('.', ','))}"></div></div>
+          <div><label class="label">Primícias</label><div class="money"><input class="input" data-f="primicias" inputmode="decimal" placeholder="0,00" value="${esc(String(c.primicias ?? '').replace('.', ','))}"></div></div></div>
+          <div class="total-box" style="background:var(--green)"><span>Total geral</span><b id="tg">R$ 0,00</b></div></div>
+        <div class="hint"><i class="ti ti-lock"></i> Os valores ficam visíveis só para o administrador. A equipe vê apenas os nomes.</div>`;
+      const num = v => { const s = String(v ?? '').trim(); if (!s) return 0; return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0; };
+      const upd = () => { const tz = c.dizimistas.reduce((a, z) => a + num(z.valor), 0); $('#tz').textContent = brl(tz); $('#tg').textContent = brl(tz + num(c.ofertas) + num(c.missoes) + num(c.primicias)); };
+      const clean = v => v.replace(/[^\d,.]/g, '');
+      B.querySelectorAll('[data-zn]').forEach(inp => {
+        const i = +inp.dataset.zn;
+        inp.oninput = () => { c.dizimistas[i].nome = inp.value; saveDraft(); };
+        attachAC(inp, { allowNew: false, getExclude: () => [], onPick: n => { inp.value = n; c.dizimistas[i].nome = n; saveDraft(); const v = B.querySelector(`[data-zv="${i}"]`); v && v.focus(); } });
+      });
+      B.querySelectorAll('[data-zv]').forEach(inp => inp.oninput = () => { inp.value = clean(inp.value); c.dizimistas[+inp.dataset.zv].valor = inp.value; saveDraft(); upd(); });
+      B.querySelectorAll('[data-zx]').forEach(b => b.onclick = () => { c.dizimistas.splice(+b.dataset.zx, 1); saveDraft(); viewCulto(id, 4); });
+      B.querySelectorAll('[data-f]').forEach(inp => inp.oninput = () => { inp.value = clean(inp.value); c[inp.dataset.f] = inp.value; saveDraft(); upd(); });
+      $('#addz').onclick = () => { c.dizimistas.push({ nome: '', valor: '' }); saveDraft(); viewCulto(id, 4).then(() => { const all = document.querySelectorAll('[data-zn]'); all[all.length - 1].focus(); }); };
+      upd();
+    }
+  }
+  if (step === 5) {
+    B.innerHTML = `<div class="card"><h2><i class="ti ti-sparkles"></i>Registros especiais</h2>
+      ${counter('conversao', 'Conversões')}${counter('reconciliacao', 'Reconciliações')}${counter('batismo', 'Batismo no Espírito Santo')}${counter('apresentacao', 'Apresentação de crianças')}${counter('testemunho', 'Testemunhos')}</div>
+      <div class="card"><h2><i class="ti ti-notes"></i>Observações</h2><textarea class="input" id="obs" placeholder="Nomes das crianças apresentadas, quem se converteu, avisos…">${esc(c.observacoes || '')}</textarea></div>
+      <div class="card"><h2><i class="ti ti-signature"></i>Preenchido e conferido por</h2><div class="ac"><input class="input" id="cf" value="${esc(c.conferido_por || '')}" autocomplete="off" placeholder="Nome"></div></div>`;
+    bindCounters();
+    $('#obs').oninput = e => { c.observacoes = e.target.value; saveDraft(); };
+    const cf = $('#cf'); cf.oninput = () => { c.conferido_por = cf.value; saveDraft(); };
+    attachAC(cf, { role: 'diacono', allowNew: false, onPick: n => { cf.value = cf.value.includes(',') ? cf.value.replace(/[^,]*$/, ' ' + n) : n; c.conferido_por = cf.value; saveDraft(); } });
+  }
+  if (step === 6) {
+    const tot = (+c.adultos || 0) + (+c.criancas || 0) + (+c.visitantes || 0);
+    const vazio = [];
+    if (!c.pregador) vazio.push('pregador'); if (!tot) vazio.push('presença'); if (!c.musicos.length && !c.vocal.length) vazio.push('louvor');
+    B.innerHTML = `${vazio.length ? `<div class="lock" style="margin-bottom:12px"><i class="ti ti-alert-triangle" style="font-size:22px"></i>Ainda sem: ${vazio.join(', ')}. Pode salvar assim mesmo ou voltar e completar.</div>` : ''}
+      <div class="card detail"><h2><i class="ti ti-checklist"></i>Confira antes de salvar</h2><dl>
+        <dt>Data</dt><dd>${fmtDate(c.data_culto)} ${c.hora_culto ? '· ' + c.hora_culto : ''}</dd><dt>Pregador</dt><dd>${esc(c.pregador || '—')}</dd>
+        <dt>Pessoas</dt><dd>${tot} (${c.adultos} adultos, ${c.criancas} crianças, ${c.visitantes} visitantes)</dd>
+        ${FUNCOES.filter(f => f[2]).map(([, l, k]) => `<dt>${l}</dt><dd>${c[k].length ? esc(c[k].join(', ')) : '—'}</dd>`).join('')}
+        <dt>Dizimistas</dt><dd>${c.dizimistas.filter(z => z.nome.trim()).length}</dd>
+        <dt>Conversões / Reconciliações</dt><dd>${c.conversao} / ${c.reconciliacao}</dd>
+        <dt>Conferido por</dt><dd>${esc(c.conferido_por || '—')}</dd></dl>
+        <button class="btn ghost sm" style="width:100%;margin-top:14px" onclick="go('#/culto/${id ? id + '/editar' : 'novo'}/1')"><i class="ti ti-edit"></i>Corrigir algo</button></div>`;
+  }
+
+  async function salvar() {
+    const ok = await confirmBox({ icon: 'ti-device-floppy', tone: 'green', okClass: 'primary', ok: id ? 'Salvar alterações' : 'Registrar culto', title: id ? 'Salvar as alterações?' : 'Registrar este culto?',
+      text: `Culto de <b>${fmtDate(c.data_culto)}</b>${c.pregador ? ` com <b>${esc(c.pregador)}</b>` : ''}.` });
+    if (!ok) return;
+    const b = $('#nx'); b.disabled = true; b.innerHTML = 'Salvando…';
+    const num = v => { const s = String(v ?? '').trim(); if (!s) return 0; return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0; };
+    const payload = { ...c, id: id || null,
+      dizimistas: c.dizimistas.filter(z => z.nome && z.nome.trim()).map(z => ({ nome: z.nome.trim(), valor: z.valor === '' || z.valor == null ? null : num(z.valor) })),
+      ofertas: num(c.ofertas), missoes: num(c.missoes), primicias: num(c.primicias) };
+    try {
+      const r = await rpc('dc_culto_salvar', { p: payload });
+      store.del(key); W = null; toast(id ? 'Alterações salvas' : 'Culto registrado');
+      go(`#/culto/${r.id}`, true);
+    } catch (e) { toast(e.message, true); b.disabled = false; b.innerHTML = '<i class="ti ti-check"></i>Tentar de novo'; }
+  }
+}
+
+// ---------- PESSOAS ----------
+async function viewPessoas() {
+  S.pf = S.pf || 'todos';
+  mount(`${header({ title: 'Pessoas', sub: 'Quem serve nos cultos', right: avatarBtn() })}
+  <div class="page">
+    <div class="search"><i class="ti ti-search"></i><input class="input" id="q" placeholder="Buscar nome" value="${esc(S.pq || '')}"></div>
+    <div class="chips" style="margin-bottom:12px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px" id="fl">
+      ${[['todos', 'Todos'], ...FUNCOES.map(f => [f[0], f[1]]), ['obreiro', 'Obreiros']].map(([k, l]) => `<button class="chip ${S.pf === k ? 'sel' : 'gray'}" data-f="${k}" style="white-space:nowrap">${l}</button>`).join('')}
+    </div>
+    <div class="card" style="padding:4px 16px"><div class="list" id="lst"><div class="skel" style="height:60px;margin:12px 0"></div></div></div>
+    <button class="btn primary" id="add"><i class="ti ti-user-plus"></i>Adicionar pessoa</button>
+  </div>`, { navKey: 'pessoas' });
+  const draw = () => {
+    const q = coreName(S.pq || '');
+    const list = S.pessoas.filter(p => (S.pf === 'todos' || p.funcoes.includes(S.pf)) && (!q || coreName(p.nome).includes(q) || fold(p.nome).includes(q)));
+    $('#lst').innerHTML = list.map(p => `<div class="item"><span class="ic" style="font-size:13px;font-weight:800">${esc(initials(p.nome))}</span>
+      <div class="main"><div class="t">${esc(p.nome)}</div><div class="s">${esc(p.funcoes.map(f => FUNC_NOME[f] || f).join(' · ') || 'Sem função')}</div></div>
+      <button class="btn ghost sm" data-e="${p.id}" aria-label="Editar ${esc(p.nome)}" style="width:42px;padding:0"><i class="ti ti-pencil"></i></button>
+      <button class="btn ghost sm" data-r="${p.id}" aria-label="Tirar ${esc(p.nome)}" style="width:42px;padding:0;color:var(--red)"><i class="ti ti-user-minus"></i></button></div>`).join('')
+      || '<div class="empty"><i class="ti ti-users"></i><p>Ninguém aqui.</p></div>';
+    $('#lst').querySelectorAll('[data-e]').forEach(b => b.onclick = () => editPessoa(S.pessoas.find(p => p.id === b.dataset.e)));
+    $('#lst').querySelectorAll('[data-r]').forEach(b => b.onclick = async () => {
+      const p = S.pessoas.find(x => x.id === b.dataset.r);
+      if (!await confirmBox({ icon: 'ti-user-minus', title: `Tirar ${p.nome} da lista?`, ok: 'Sim, tirar', text: `Deixa de aparecer nas sugestões. Os cultos antigos continuam com o nome. <b>O admin verá que você fez isso.</b>` })) return;
+      try { await rpc('dc_pessoa_remover', { p_id: p.id }); await loadPessoas(true); toast(`${p.nome} retirado(a)`); draw(); } catch (e) { toast(e.message, true); }
+    });
+  };
+  $('#q').oninput = e => { S.pq = e.target.value; draw(); };
+  $('#fl').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { S.pf = b.dataset.f; viewPessoas(); });
+  $('#add').onclick = () => editPessoa(null);
+  try { await loadPessoas(true); } catch (e) { toast(e.message, true); }
+  if ($('#lst')) draw();
+}
+function editPessoa(p) {
+  const sel = new Set(p ? p.funcoes : (S.pf && S.pf !== 'todos' ? [S.pf] : []));
+  const roles = [['pastor', 'Pastor(a)'], ['obreiro', 'Obreiro(a)'], ['diacono', 'Diácono(isa)'], ['recepcao', 'Recepção'], ['musico', 'Músico'], ['vocal', 'Vocal'], ['pregador', 'Pregador']];
+  sheet(`<h3>${p ? 'Editar pessoa' : 'Adicionar pessoa'}</h3><p class="c">Escolha o que a pessoa faz. Ela aparece nas sugestões desses campos.</p>
+    <label class="label">Nome</label><input class="input" id="pn" value="${esc(p ? p.nome : '')}" placeholder="Ex.: Pr. João, Maria Souza">
+    <label class="label">Funções</label><div class="toggle-role">${roles.map(([k, l]) => `<button type="button" data-k="${k}" class="${sel.has(k) ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div id="err"></div>
+    <button class="btn primary" id="ok" style="margin-top:18px">${p ? 'Salvar' : 'Adicionar'}</button><button class="btn ghost" id="cc">Cancelar</button>`, el => {
+    el.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { sel.has(b.dataset.k) ? sel.delete(b.dataset.k) : sel.add(b.dataset.k); b.classList.toggle('on'); });
+    $('#cc', el).onclick = closeModal;
+    $('#ok', el).onclick = async () => {
+      const nome = $('#pn', el).value.trim();
+      if (nome.length < 2) { $('#err', el).innerHTML = '<div class="err-msg">Digite o nome.</div>'; return; }
+      const ok = await confirmBox({ icon: p ? 'ti-pencil' : 'ti-user-plus', tone: 'blue', okClass: 'primary', ok: 'Confirmar', title: p ? `Salvar alterações de ${nome}?` : `Adicionar ${nome}?`, text: 'O admin verá que você fez isso.' });
+      if (!ok) return;
+      try { await rpc('dc_pessoa_salvar', { p_id: p ? p.id : null, p_nome: nome, p_funcoes: [...sel] }); await loadPessoas(true); toast(p ? 'Pessoa atualizada' : `${nome} adicionado(a)`); viewPessoas(); }
+      catch (e) { toast(e.message, true); }
+    };
+  });
+}
+
+// ---------- PERFIL ----------
+function viewPerfil() {
+  const u = S.user;
+  mount(`${header({ title: 'Seu perfil', back: '#/inicio' })}
+  <div class="page">
+    <div class="card" style="text-align:center"><div class="avatar" style="width:72px;height:72px;margin:0 auto 10px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:26px;font-weight:800">${esc(initials(u.nome))}</div>
+      <b style="font-size:18px">${esc(u.nome)}</b><div class="muted">${esc(maskTel(u.telefone))}</div>
+      <div style="margin-top:8px"><span class="pill" style="${u.is_admin ? 'background:var(--blue-soft);color:var(--blue-ink)' : ''}">${u.is_admin ? 'Administrador' : 'Equipe autorizada'}</span></div></div>
+    <div class="card" style="padding:4px 16px"><div class="list">
+      <a class="item" href="#/senha" style="text-decoration:none;color:inherit"><span class="ic"><i class="ti ti-key"></i></span><div class="main"><div class="t">Trocar senha</div><div class="s">Celular e senha duas vezes para confirmar</div></div><i class="ti ti-chevron-right muted"></i></a>
+      ${u.is_admin ? `<a class="item" href="#/admin" style="text-decoration:none;color:inherit"><span class="ic"><i class="ti ti-shield-check"></i></span><div class="main"><div class="t">Painel do admin</div><div class="s">Atividade da equipe e acessos</div></div><i class="ti ti-chevron-right muted"></i></a>` : ''}
+      <button class="item" id="inst" style="width:100%;text-align:left"><span class="ic green"><i class="ti ti-device-mobile"></i></span><div class="main"><div class="t">Colocar na tela inicial</div><div class="s">Abre como um aplicativo</div></div></button>
+    </div></div>
+    <button class="btn ghost" id="sair" style="color:var(--red)"><i class="ti ti-logout"></i>Sair da conta</button>
+    <p class="hint" style="text-align:center;margin-top:14px">Você continua conectado neste aparelho até sair. Ficando 90 dias sem abrir, pede a senha de novo.</p>
+  </div>`, { navKey: u.is_admin ? 'admin' : 'perfil' });
+  $('#sair').onclick = async () => { if (!await confirmBox({ icon: 'ti-logout', title: 'Sair da conta?', ok: 'Sair', text: 'Você vai precisar do celular e da senha para entrar de novo.' })) return; rpc('dc_logout').catch(() => {}); endSession(); };
+  $('#inst').onclick = () => {
+    if (S.installEvt) { S.installEvt.prompt(); return; }
+    sheet(`<div class="big-ic" style="background:var(--green-soft);color:var(--green)"><i class="ti ti-device-mobile"></i></div><h3>Colocar na tela inicial</h3>
+      <p class="c"><b>iPhone:</b> toque em <i class="ti ti-share"></i> Compartilhar e depois em “Adicionar à Tela de Início”.<br><br><b>Android:</b> toque nos três pontinhos <i class="ti ti-dots-vertical"></i> do Chrome e em “Adicionar à tela inicial”.</p>
+      <button class="btn primary" onclick="closeModal()">Entendi</button>`);
+  };
+}
+
+// ---------- ADMIN ----------
+const ACOES = {
+  culto_registrado: ['ti-file-plus', 'blue', 'registrou o culto de'], culto_editado: ['ti-edit', 'amber', 'editou o culto de'], culto_excluido: ['ti-trash', 'red', 'excluiu o culto de'],
+  pessoa_adicionada: ['ti-user-plus', 'green', 'adicionou'], pessoa_removida: ['ti-user-minus', 'red', 'tirou da lista'], pessoa_editada: ['ti-user-edit', 'amber', 'editou'],
+  trocou_senha: ['ti-key', 'blue', 'trocou a senha'], login: ['ti-login-2', 'blue', 'entrou no app'], usuario_criado: ['ti-user-shield', 'green', 'liberou acesso para'],
+  usuario_editado: ['ti-user-cog', 'amber', 'alterou o acesso de'], usuario_desativado: ['ti-user-off', 'red', 'bloqueou o acesso de'], senha_resetada: ['ti-key-off', 'amber', 'voltou para senha provisória:']
+};
+async function viewAdmin() {
+  if (!S.user.is_admin) return go('#/inicio', true);
+  S.at = S.at || 'atividade';
+  mount(`${header({ title: 'Painel do admin', right: avatarBtn() })}
+  <div class="page">
+    <div class="seg"><button data-t="atividade" class="${S.at === 'atividade' ? 'on' : ''}">Atividade</button><button data-t="acessos" class="${S.at === 'acessos' ? 'on' : ''}">Acessos</button></div>
+    <div id="box"><div class="skel" style="height:300px"></div></div>
+  </div>`, { navKey: 'admin' });
+  document.querySelectorAll('.seg [data-t]').forEach(b => b.onclick = () => { S.at = b.dataset.t; viewAdmin(); });
+  if (S.at === 'atividade') {
+    let rows; try { rows = await rpc('dc_log_listar', { p_limite: 150 }); } catch (e) { $('#box').innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+    $('#box').innerHTML = `<div class="card" style="padding:4px 16px"><div class="list">${rows.map(l => {
+      const [ic, tone, verbo] = ACOES[l.acao] || ['ti-point', 'blue', l.acao];
+      const dt = new Date(l.criado_em);
+      const det = l.acao === 'pessoa_editada' && l.detalhe ? ` (era ${esc(l.detalhe.antes?.nome)})` : (l.detalhe?.funcoes?.length ? ` · ${esc(l.detalhe.funcoes.map(f => FUNC_NOME[f] || f).join(', '))}` : '');
+      const link = l.detalhe?.culto_id && l.acao !== 'culto_excluido' ? `href="#/culto/${l.detalhe.culto_id}"` : '';
+      return `<a class="item" ${link} style="text-decoration:none;color:inherit"><span class="ic ${tone === 'blue' ? '' : tone}"><i class="ti ${ic}"></i></span><div class="main"><div class="t" style="white-space:normal;font-weight:600"><b>${esc(l.usuario_nome || '—')}</b> ${verbo} ${l.alvo ? `<b>${esc(l.alvo)}</b>` : ''}${det}</div>
+        <div class="s">${dt.toLocaleDateString('pt-BR')} às ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div></div></a>`;
+    }).join('') || '<div class="empty"><i class="ti ti-history"></i><p>Nenhuma atividade ainda.</p></div>'}</div></div>`;
+  } else {
+    let us; try { us = await rpc('dc_usuarios_listar'); } catch (e) { $('#box').innerHTML = `<div class="card empty">${esc(e.message)}</div>`; return; }
+    $('#box').innerHTML = `<div class="card" style="padding:4px 16px"><div class="list">${us.map(u => `<div class="item"><span class="ic ${u.ativo ? '' : 'red'}" style="font-size:13px;font-weight:800">${esc(initials(u.nome))}</span>
+      <div class="main"><div class="t">${esc(u.nome)} ${u.is_admin ? '<span class="pill" style="background:var(--blue-soft);color:var(--blue-ink)">admin</span>' : ''}</div>
+      <div class="s">${esc(maskTel(u.telefone))} · ${!u.ativo ? 'bloqueado' : u.precisa_trocar ? 'ainda com senha provisória' : u.ultimo_acesso ? 'último acesso ' + new Date(u.ultimo_acesso).toLocaleDateString('pt-BR') : 'nunca entrou'}</div></div>
+      <button class="btn ghost sm" data-u="${u.id}" style="width:42px;padding:0" aria-label="Opções"><i class="ti ti-dots-vertical"></i></button></div>`).join('')}</div></div>
+      <button class="btn primary" id="nu"><i class="ti ti-user-plus"></i>Liberar novo acesso</button>
+      <p class="hint" style="text-align:center">Novos acessos entram com a senha provisória 1234 e criam a própria senha no primeiro login.</p>`;
+    $('#nu').onclick = () => editUser(null);
+    document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => editUser(us.find(u => u.id === b.dataset.u)));
+  }
+}
+function editUser(u) {
+  sheet(`<h3>${u ? esc(u.nome) : 'Liberar novo acesso'}</h3><p class="c">${u ? 'Altere os dados ou o acesso desta pessoa.' : 'A pessoa entra com o celular e a senha provisória 1234.'}</p>
+    <label class="label">Nome</label><input class="input" id="un" value="${esc(u ? u.nome : '')}">
+    <label class="label">Celular</label><input class="input" id="ut" inputmode="numeric" value="${esc(u ? maskTel(u.telefone) : '')}" placeholder="(41) 99999-9999">
+    <label class="row" style="margin-top:14px;gap:10px;font-weight:600"><input type="checkbox" id="ua" style="flex:0 0 22px;height:22px" ${u?.is_admin ? 'checked' : ''}> É administrador (vê o financeiro)</label>
+    <div id="err"></div>
+    <button class="btn primary" id="us" style="margin-top:16px">${u ? 'Salvar' : 'Liberar acesso'}</button>
+    ${u ? `<button class="btn soft" id="ur"><i class="ti ti-key-off"></i>Voltar para senha 1234</button>
+    <button class="btn ghost" id="ub" style="color:${u.ativo ? 'var(--red)' : 'var(--green)'}"><i class="ti ${u.ativo ? 'ti-user-off' : 'ti-user-check'}"></i>${u.ativo ? 'Bloquear acesso' : 'Desbloquear acesso'}</button>` : ''}
+    <button class="btn ghost" onclick="closeModal()">Cancelar</button>`, el => {
+    $('#ut', el).oninput = e => e.target.value = maskTel(e.target.value);
+    const send = async (extra = {}) => {
+      try {
+        await rpc('dc_usuario_salvar', { p_id: u ? u.id : null, p_nome: $('#un', el).value.trim(), p_telefone: $('#ut', el).value, p_admin: $('#ua', el).checked, p_ativo: u ? u.ativo : true, p_resetar: false, ...extra });
+        toast('Acesso atualizado'); viewAdmin();
+      } catch (e) { toast(e.message, true); }
+    };
+    $('#us', el).onclick = async () => {
+      if ($('#un', el).value.trim().length < 2) return $('#err', el).innerHTML = '<div class="err-msg">Digite o nome.</div>';
+      if ($('#ut', el).value.replace(/\D/g, '').length < 10) return $('#err', el).innerHTML = '<div class="err-msg">Digite o celular com DDD.</div>';
+      const vals = { p_nome: $('#un', el).value.trim(), p_telefone: $('#ut', el).value, p_admin: $('#ua', el).checked };
+      if (!await confirmBox({ icon: 'ti-user-shield', tone: 'blue', okClass: 'primary', title: u ? 'Salvar alterações?' : `Liberar acesso para ${vals.p_nome}?`, text: u ? '' : `Celular ${esc(vals.p_telefone)}, senha provisória 1234.` })) return;
+      send(vals);
+    };
+    if (u) {
+      $('#ur', el).onclick = async () => { if (await confirmBox({ icon: 'ti-key-off', tone: 'blue', okClass: 'primary', ok: 'Sim, voltar para 1234', title: `Resetar a senha de ${u.nome}?`, text: 'A senha volta a ser 1234 e a pessoa cria outra ao entrar.' })) send({ p_nome: u.nome, p_telefone: u.telefone, p_admin: u.is_admin, p_resetar: true }); };
+      $('#ub', el).onclick = async () => { if (await confirmBox({ icon: u.ativo ? 'ti-user-off' : 'ti-user-check', title: `${u.ativo ? 'Bloquear' : 'Desbloquear'} ${u.nome}?`, ok: u.ativo ? 'Sim, bloquear' : 'Sim, desbloquear', okClass: u.ativo ? 'danger' : 'primary', text: u.ativo ? 'A pessoa sai na hora e não consegue mais entrar.' : 'A pessoa volta a conseguir entrar.' })) send({ p_nome: u.nome, p_telefone: u.telefone, p_admin: u.is_admin, p_ativo: !u.ativo }); };
+    }
+  });
+}
+
+// ---------- ROTEADOR ----------
+function route() {
+  closeModal();
+  const h = location.hash || '#/inicio';
+  const parts = h.replace(/^#\/?/, '').split('/');
+  if (!S.token) { if (parts[0] !== 'login') S.afterLogin = h; return viewLogin(); }
+  if (S.user?.precisa_trocar && parts[0] !== 'senha') return go('#/senha', true);
+  if (parts[0] !== 'culto' || !(parts[1] === 'novo' || parts[2] === 'editar')) W = null;
+  switch (parts[0]) {
+    case 'login': return go('#/inicio', true);
+    case 'senha': return viewSenha();
+    case 'historico': return viewHistorico();
+    case 'pessoas': return viewPessoas();
+    case 'perfil': return viewPerfil();
+    case 'admin': return viewAdmin();
+    case 'culto':
+      if (parts[1] === 'novo') return viewCulto(null, parts[2]);
+      if (parts[2] === 'editar') return viewCulto(parts[1], parts[3]);
+      if (parts[1]) return viewDetalhe(parts[1]);
+      return go('#/inicio', true);
+    default: return viewInicio();
+  }
+}
+window.addEventListener('hashchange', () => { S.cameFromApp = true; route(); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEvt = e; });
+// O botão voltar do celular nunca sai do app: a primeira tela sempre tem o Início atrás dela.
+(function boot() {
+  const start = location.hash || '#/inicio';
+  if (start !== '#/inicio' && start !== '#/login') { history.replaceState(null, '', '#/inicio'); history.pushState(null, '', start); }
+  else history.replaceState(null, '', start);
+  route();
+  if (S.token) rpc('dc_me').then(u => { S.user = u; store.set('dc_user', u); if (u.precisa_trocar) go('#/senha', true); }).catch(() => {});
+})();
+</script>
+</body>
+</html>
