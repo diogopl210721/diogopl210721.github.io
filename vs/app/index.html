@@ -512,7 +512,51 @@ body.stage-on{overflow:hidden}body.stage-on .minibar{display:none}
   .st-pane{padding:8px}.st-mix{min-height:0}.st-mix .ch{width:68px;gap:5px}.fd{min-height:40px}.st-mix .ms button{height:30px}
   .st-pad{gap:6px}.pad-keys{gap:4px}.pad-keys button{min-height:36px;font-size:16px}.pad-top button,.pad-info{min-height:40px!important;padding:2px 10px}.pad-info b{font-size:16px}.pad-vol{max-height:calc(100vh - 150px)}
   .sp{padding:8px 10px}.sp b{font-size:18px}}
-@media (max-width:460px){.appbar{gap:6px}.logo .wm span{font-size:16px}.logo img{width:28px;height:28px}.sala-btn,.stage-btn,.acc{padding:7px!important}#bImport{padding:7px 12px}}
+@media (max-width:460px){.pad-btn{padding:7px!important}.appbar{gap:6px}.logo .wm span{font-size:16px}.logo img{width:28px;height:28px}.sala-btn,.stage-btn,.acc{padding:7px!important}#bImport{padding:7px 12px}}
+
+/* Modo Pad avulso */
+.pad-btn{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-weight:700;background:linear-gradient(135deg,#2a1d48,#17213a);border:1px solid var(--k-pad);color:#fff}.pad-btn .icon{width:18px;height:18px}
+.padmode{position:fixed;inset:0;z-index:62;background:#07090d;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));gap:10px;overflow:hidden}
+.pm-top{display:flex;align-items:center;gap:10px}
+.pm-title{font:800 20px/1 var(--f-display);white-space:nowrap}
+.pm-tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:3px;margin-left:auto}
+.pm-tabs button{border:0;background:transparent;padding:8px 14px;border-radius:9px;font-weight:700;color:var(--muted)}.pm-tabs button.on{background:var(--surface-3);color:var(--fg,#fff)}
+.pm-midi{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;font-weight:700;font-size:13px;max-width:240px}.pm-midi span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pm-midi.on{border-color:#3fd0a8;background:rgb(63 208 168 / .12)}.pm-midi .icon{width:18px;height:18px;flex:none}
+.pm-x{width:44px;height:40px;padding:0;border-radius:10px;font-size:18px}
+.pm-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px}
+.pm-col{min-height:0;overflow:auto;border-radius:14px;background:#0d1118;padding:12px;display:flex;flex-direction:column;gap:10px}
+.pm-col[data-tab="tons"]{grid-row:1 / 3}
+.pm-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:1;min-height:220px}
+.pm-keys button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:14px;background:var(--surface-2);min-height:64px;transition:background .25s,border-color .25s}
+.pm-keys b{font:800 clamp(18px,2.6vw,30px)/1 var(--f-display)}.pm-keys small{font:500 12px/1 var(--f-mono);color:var(--muted)}
+.pm-keys button.song{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.pm-keys button.on{background:linear-gradient(160deg,#7b58d6,#3a2a78);border-color:#cdb6ff;box-shadow:0 0 0 4px rgb(181 140 255 / .18),0 10px 30px -10px #b58cff}
+.pm-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pm-pow,.pm-play{padding:12px 18px;border-radius:12px;font-weight:800}.pm-pow.on{background:var(--k-pad);color:#120a24;border-color:var(--k-pad)}.pm-play.on{background:var(--k-click);color:#2a0905;border-color:var(--k-click)}
+.pm-sl{display:flex;align-items:center;gap:8px;flex:1;min-width:180px;padding:8px 12px;border-radius:10px;background:var(--surface-2);font-size:13px;font-weight:700}
+.pm-sl input{flex:1;accent-color:var(--k-pad)}.pm-sl em{font:500 12px/1 var(--f-mono);font-style:normal;color:var(--muted);min-width:40px}
+.pm-chip{padding:8px 12px;border-radius:999px;font-weight:700;font-size:13px}.pm-chip.on{border-color:var(--k-pad);background:rgb(181 140 255 / .16)}.pm-chip.ghost{background:transparent;color:var(--muted)}
+.pm-sep{width:1px;height:22px;background:var(--line)}
+.pm-song{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;border:1px dashed var(--line-2);font-size:13px;color:var(--muted)}.pm-song span{flex:1;min-width:200px}.pm-song b{color:var(--fg,#fff)}
+.pm-song button{padding:8px 12px;border-radius:10px;font-weight:700;font-size:13px;background:var(--accent-soft);border-color:var(--accent)}.pm-song button.ghost{background:transparent;border-color:var(--line)}
+.pm-pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pm-pad{aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:2px;padding:10px;border-radius:14px;text-align:left;background:color-mix(in srgb,var(--c) 14%,#121722);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.pm-pad b{font:800 clamp(13px,1.6vw,17px)/1.1 var(--f-display);color:var(--c)}.pm-pad small{font-size:11px;color:var(--muted)}
+.pm-pad.hit{animation:padhit .35s ease-out}.pm-pad.edit{border-style:dashed}
+@keyframes padhit{0%{background:var(--c);transform:scale(.95)}100%{background:color-mix(in srgb,var(--c) 14%,#121722);transform:none}}
+.pm-help{margin:0;font-size:12px;color:var(--muted)}.pm-resets{display:flex;flex-wrap:wrap;gap:6px}
+.pm-bpm{display:flex;align-items:center;gap:6px}.pm-bpm button{width:52px;height:48px;padding:0;border-radius:12px;font-weight:800}
+.pm-bpm label{flex:1;display:flex;align-items:baseline;justify-content:center;gap:6px}.pm-bpm input{width:110px;text-align:center;font:800 34px/1 var(--f-mono);background:transparent;border:0;color:var(--fg,#fff)}.pm-bpm span{color:var(--muted);font-size:12px;font-weight:700}
+.pm-beats{display:flex;gap:8px;justify-content:center;padding:6px}.pm-beats i{width:22px;height:22px;border-radius:50%;background:var(--surface-3);transition:background .06s}.pm-beats i.a{outline:2px solid var(--line-2)}.pm-beats i.lit{background:var(--k-guide)}.pm-beats i.a.lit{background:var(--k-click)}
+.pm-open{width:100%;padding:12px;border-radius:12px;font-weight:700;border-color:var(--k-pad);background:rgb(181 140 255 / .12)}
+@media (max-width:760px){
+  .pm-body{display:block;overflow:auto}.pm-col{display:none;min-height:100%}.pm-col.show{display:flex}
+  .pm-title{display:none}.pm-tabs{margin-left:0}.pm-midi span{display:none}
+  .pm-keys{grid-template-columns:repeat(3,minmax(0,1fr))}.pm-keys button{min-height:72px}
+  .pm-pads{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (min-width:761px){.pm-tabs{display:none}}
+.pm-col>.pm-sl{flex:none}.pm-bpm input{font-size:34px!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 
@@ -528,6 +572,7 @@ body.stage-on{overflow:hidden}body.stage-on .minibar{display:none}
   <button class="bless-btn" id="bBless" title="Abençoe o DDS MultiTrack"><svg class="icon" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.4.4.6 1.6.6 2 0 .7-1.2 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg><span class="hide-sm">Abençoar</span></button>
   <button class="sala-btn" id="bSala" title="Sala do ministério: acompanhe o líder ao vivo"><svg class="icon" viewBox="0 0 24 24"><path d="M9 11a4 4 0 100-8 4 4 0 000 8zm7.5 0a3.5 3.5 0 10-1.6-6.6A5.9 5.9 0 0115 7a6 6 0 01-1 3.3 3.5 3.5 0 002.5.7zM9 13c-4 0-7 2-7 4.5V20h14v-2.5C16 15 13 13 9 13zm8.6.2A5.4 5.4 0 0118 17.5V20h4v-2.2c0-2.3-2.4-4.1-4.4-4.6z"/></svg><span>Sala</span></button>
   <button class="acc" id="bAcc" aria-label="Conta e sincronização"></button>
+  <button class="pad-btn" id="bPadMode" title="Modo Pad: tons, bateria de pads, metrônomo e MIDI, sem precisar de música"><svg class="icon" viewBox="0 0 24 24"><path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg><span class="hide-sm">Pad</span></button>
   <button class="stage-btn" id="bStage" title="Modo palco: tela de operação para o culto"><svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v10H4zm2 2v6h12V7zM8 19h8v2H8zm3-3h2v3h-2z"/></svg><span class="hide-sm">Modo palco</span></button>
   <button class="btn-primary" id="bImport" aria-label="Importar música">+<span class="hide-xs"> Importar</span><span class="hide-sm"> música</span></button>
 </header>
@@ -651,13 +696,22 @@ body.stage-on{overflow:hidden}body.stage-on .minibar{display:none}
     </nav>
   </div>
 </section>
+<section class="padmode" id="padMode" hidden aria-label="Modo Pad">
+  <header class="pm-top"><b class="pm-title">Modo Pad</b><nav class="pm-tabs" id="pmTabs"></nav><button class="pm-midi" id="pmMidi" data-act="midi"><svg class="icon" viewBox="0 0 24 24"><path d="M3 5h18v14H3zm2 2v10h2v-4h1V7zm4 0v6h1v4h3v-4h1V7zm6 0v6h1v4h2V7z"/></svg><span>Conectar MIDI</span></button><button class="pm-x" data-act="close" aria-label="Fechar o Modo Pad">✕</button></header>
+  <div class="pm-body">
+    <div class="pm-col" data-tab="tons" id="pmTons"></div>
+    <div class="pm-col" data-tab="bateria" id="pmDrums"></div>
+    <div class="pm-col" data-tab="metro" id="pmMetro"></div>
+  </div>
+  <input type="file" id="pmDrumFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff,.ogg,.flac" hidden>
+</section>
 <div class="busy" id="busy" hidden><span id="busyLabel"></span><div class="bar"><i id="busyBar"></i></div></div>
 <div class="toast" id="toast" hidden></div>
 <datalist id="secNames"><option>Intro</option><option>Verso</option><option>Verso 1</option><option>Verso 2</option><option>Pré-refrão</option><option>Refrão</option><option>Ponte</option><option>Instrumental</option><option>Interlúdio</option><option>Tag</option><option>Final</option></datalist>
 
 <script src="vendor/jszip.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=202611122254"></script>
+<script src="app.js?v=202612060808"></script>
 
 </body>
 </html>
