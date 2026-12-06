@@ -1635,7 +1635,7 @@ async function drumBuffer(i){const k="drum_"+i;if(drumCache.has(k))return drumCa
   const b=await decodeBlob(blob,E.SR);drumCache.set(k,b);while(drumCache.size>12)drumCache.delete(drumCache.keys().next().value);return b}
 function drumHit(i,vel){ensureCtx();const c=E.ctx,out=drumBus(),d=DRUMS[i];if(!d)return;vel=vel==null?1:vel;const t=c.currentTime+0.005,pc=drumCfg().pads[i];
   PadMode.flash(i);
-  if(pc&&pc.sample){drumBuffer(i).then(b=>{if(!b)return;const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.value=vel;s.connect(g).connect(out);s.start()});return}
+  if(pc&&pc.sample){drumBuffer(i).then(b=>{if(!b)return;const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.value=vel*drumCfg().vol*1.4;s.connect(g).connect(E.drumPan);s.start()});return}
   const g=c.createGain();g.gain.value=vel;g.connect(out);const noise=()=>{const n=c.createBufferSource();n.buffer=padNoise(c);n.loop=true;n.loopStart=Math.random();return n};
   const env=(node,a,peak,dec,start=t)=>{node.gain.setValueAtTime(0.0001,start);node.gain.linearRampToValueAtTime(peak,start+a);node.gain.exponentialRampToValueAtTime(0.0008,start+a+dec)};
   const osc=(type,f0,f1,dur,peak,start=t)=>{const o=c.createOscillator(),og=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,start);if(f1)o.frequency.exponentialRampToValueAtTime(f1,start+dur*0.6);env(og,0.003,peak,dur,start);o.connect(og).connect(g);o.start(start);o.stop(start+dur+0.1);return o};
