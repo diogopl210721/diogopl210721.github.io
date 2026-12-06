@@ -1,5 +1,5 @@
 "use strict";
-const APP_VER="202612061333";
+const APP_VER="202612061651";
 /* ===== Análise automática de pacotes de multitrack ===== */
 const KIND_RULES=[
   ["click",/click|clique|metr[oô]nomo|metronome/i],
@@ -1326,14 +1326,17 @@ function padBase(){const s=curSong(),c=padCfg();if(S.settings.padKey!=null)retur
   const k=s&&parseKey(transposeKey(s.key,s.applied.semi));if(!k)return null;if(c.mode==="maj")k.minor=false;else if(c.mode==="min")k.minor=true;return k}
 const padDegs=b=>b&&b.minor?DEG_MIN:DEG_MAJ,padProgs=b=>b&&b.minor?PROGS_MIN:PROGS_MAJ;
 function degChord(b,di){const d=padDegs(b)[di];return{i:(b.i+d.s)%12,minor:d.m,deg:true}}
-const chordLabel=(b,di)=>{const x=degChord(b,di);return keyName(x.i,x.minor)};
+/* nomes dos acordes da harmonia com bemóis ou sustenidos conforme o tom (Láb usa Réb, não Dó#) */
+const NM_FL=["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"],NM_SH=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const chordLabel=(b,di)=>{const x=degChord(b,di),flat=b.minor?[2,7,0,5,10,3].includes(b.i):[5,10,3,8,1,6].includes(b.i),sharp=b.minor?[4,11,6,1,8].includes(b.i):[7,2,9,4,11,6].includes(b.i);
+  return(flat?NM_FL:sharp?NM_SH:NM_FL)[x.i]+(x.minor?"m":"")};
 function padKeyNow(){const b=padBase();if(!b)return null;if(E.padDeg!=null&&padCfg().harm!=="one")return degChord(b,E.padDeg);return b}
 let seqTimer=null,seqStep=-1;
 function padSeq(){const c=padCfg(),want=E.ctx&&S.settings.padOn&&c.harm==="seq";
   if(want&&!seqTimer){seqStep=-1;if(!rhyTimer)rhyT0=E.ctx.currentTime+0.05;seqTimer=setInterval(seqTick,40);seqTick()}else if(!want&&seqTimer){clearInterval(seqTimer);seqTimer=null}}
 function seqTick(){const c=padCfg(),b=padBase();if(!b||!E.padVoice&&!S.settings.padOn)return;const k=rhyClock(),bars=Math.max(1,c.bars||2),prog=padProgs(b)[c.prog||0]||padProgs(b)[0];
   const bar=Math.floor((E.ctx.currentTime+0.03-k.t0)/(k.beat*k.sig)),st=((Math.floor(bar/bars)%prog.length)+prog.length)%prog.length;
-  if(st!==seqStep){seqStep=st;E.padDeg=prog[st];padFollow(false,Math.min(c.fade,k.beat*k.sig*0.5));if(typeof Stage!=="undefined")Stage.padMark()}}
+  if(st!==seqStep){seqStep=st;E.padDeg=prog[st];padFollow(false,Math.min(c.fade,k.beat*k.sig*0.5));if(typeof Stage!=="undefined")Stage.padMark();if(typeof PadMode!=="undefined"&&PadMode.isOpen)document.querySelectorAll("#pmDegs [data-deg]").forEach(x=>x.classList.toggle("on",+x.dataset.deg===E.padDeg))}}
 function padFollow(force,xf){if(!E.ctx)return;const p=padKeyNow(),cfg=padCfg();padSeq();
   if(!S.settings.padOn||!p){if(E.padVoice){fadeOutVoice(E.padVoice,Math.max(1,cfg.fade));E.padVoice=null;E.padKey=null}padRhythm();return}
   const ch=padChord(p),kn=ch.r+"|"+ch.t;if(!force&&E.padVoice&&E.padKey===kn){padRhythm();return}
@@ -1755,7 +1758,11 @@ const PadMode={isOpen:false,tab:"tons",edit:false,
         <span class="pm-sep"></span>${Object.keys(PAD_PRESETS).map(n=>`<button class="pm-chip${c.preset===n?" on":""}" data-pp="${esc(n)}">${esc(n)}</button>`).join("")}
         ${typeof mineSet==="function"&&mineSet()?`<button class="pm-chip${c.layers.mine>0?" on":""}" data-act="mine">Meus pads</button>`:""}
         <button class="pm-chip ghost" data-act="fino">Ajustes finos</button></div>
-      ${b&&c.harm!=="one"?`<div class="pm-row degs-row">${padDegs(b).map((d,i)=>`<button class="pm-chip${E.padDeg===i?" on":""}" data-deg="${i}">${chordLabel(b,i)}</button>`).join("")}</div>`:""}
+      ${b?`<div class="pm-harm"><div class="pm-row"><b class="pm-lbl">Harmonia</b>${[["one","Uma nota"],["seq","Sequência"],["man","Manual"]].map(([v,l])=>`<button class="pm-chip${c.harm===v?" on":""}" data-harm="${v}">${l}</button>`).join("")}</div>
+        <p class="pm-help">${c.harm==="one"?"O pad fica parado no acorde do tom.":c.harm==="seq"?`O pad troca de acorde sozinho a cada ${c.bars||2} compasso(s), no BPM ${Metro.on?"do metrônomo":(s&&!s.demo?"da música":"do metrônomo ("+(c.bpm||72)+")")}.`:"Toque no acorde e o pad muda para ele."}</p>
+        ${c.harm==="seq"?`<div class="pm-row">${padProgs(b).map((pr,i)=>`<button class="pm-chip${(c.prog||0)===i?" on":""}" data-prog="${i}">${pr.map(x=>chordLabel(b,x)).join(" – ")}</button>`).join("")}</div>
+          <div class="pm-row"><b class="pm-lbl">Trocar a cada</b>${[1,2,4].map(v=>`<button class="pm-chip${(c.bars||2)===v?" on":""}" data-bars="${v}">${v} ${v>1?"compassos":"compasso"}</button>`).join("")}</div>`:""}
+        ${c.harm!=="one"?`<div class="pm-row degs-row" id="pmDegs">${padDegs(b).map((d,i)=>`<button class="pm-chip${E.padDeg===i?" on":""}" data-deg="${i}">${chordLabel(b,i)}</button>`).join("")}</div>`:""}</div>`:`<p class="pm-help">Escolha um tom para usar a harmonia (sequência de acordes).</p>`}
       <div class="pm-song">${s&&!s.demo?`<span>Música aberta: <b>${esc(cleanTitle(s.name))}</b>${songKey?` · tom ${esc(transposeKey(s.key,s.applied.semi))}`:""}${s.padPreset?" · tem pad guardado":""}</span>
         <button data-act="save">${s.padPreset?"Atualizar pad desta música":"Guardar este pad na música"}</button>${s.padPreset?`<button class="ghost" data-act="unsave">Remover</button>`:""}`:`<span>Sem música aberta: o pad toca sozinho no tom que você escolher.</span>`}</div>`;
     $("#pmDrums").innerHTML=`<div class="pm-pads">${DRUMS.map((d,i)=>{const pc=dc.pads[i];return`<button class="pm-pad${this.edit?" edit":""}" data-drum="${i}" style="--c:${d.c}"><b>${esc(pc&&pc.name||d.l)}</b><small>${pc&&pc.sample?"seu som":this.edit?"toque para trocar":drumStyle()==="real"?"kit real":"eletrônico"}</small></button>`}).join("")}</div>
@@ -1771,6 +1778,10 @@ const PadMode={isOpen:false,tab:"tons",edit:false,
       <label class="pm-sl"><span>Volume</span><input type="range" min="0" max="1.25" step="0.01" value="${S.settings.metroVol??0.8}" data-c="mvol"></label>
       <p class="pm-help">O metrônomo sai no lado do fone quando Fones L/R está ligado. O ritmo e a sequência do pad seguem este BPM.</p>`;
     document.querySelectorAll("#padMode .pm-col").forEach(col=>col.classList.toggle("show",col.dataset.tab===this.tab));this.renderMidi()},
+  setStyle(v){if(drumCfg().style===v&&this._st&&Date.now()-this._st<600)return;this._st=Date.now();drumCfg().style=v;saveMeta();this.render();
+    if(v==="real"){ensureCtx();kitPreload();Promise.all(DRUMS.map(d=>kitBuffer(d.id))).then(bs=>{const n=bs.filter(Boolean).length;
+      if(n<DRUMS.length)toast(n?`Kit real: ${DRUMS.length-n} som(ns) não carregaram. Verifique a internet e toque em Kit real de novo.`:"Não consegui baixar o Kit real. Verifique a internet e tente de novo.",6000);else toast("Kit real pronto.",1800)})}
+    else toast("Kit eletrônico.",1500)},
   beatLoop(){if(this.isOpen&&Metro.on&&E.ctx){const bl=Metro.beatLen(),n=Math.floor((E.ctx.currentTime-Metro.t0)/bl),j=((n%Metro.sig)+Metro.sig)%Metro.sig;
       document.querySelectorAll("#pmBeats i").forEach((x,i)=>x.classList.toggle("lit",i===j&&n>=0))}requestAnimationFrame(()=>this.beatLoop())},
   click(e){const b=e.target.closest("button");if(!b)return;const st=S.settings,c=padCfg();
@@ -1778,9 +1789,12 @@ const PadMode={isOpen:false,tab:"tons",edit:false,
     if(b.dataset.key!=null)return padSetKey(+b.dataset.key);
     if(b.dataset.drum!=null){const i=+b.dataset.drum;if(this.edit){const inp=$("#pmDrumFile");inp.dataset.i=i;inp.click();return}if(e.detail===0)drumHit(i,1);return}
     if(b.dataset.dreset!=null)return drumReset(+b.dataset.dreset);
-    if(b.dataset.dstyle){drumCfg().style=b.dataset.dstyle;saveMeta();kitPreload();return this.render()}
+    if(b.dataset.dstyle)return this.setStyle(b.dataset.dstyle);
     if(b.dataset.mode){ensureCtx();c.mode=b.dataset.mode;saveMeta();padFollow(true);return this.render()}
     if(b.dataset.pp){ensureCtx();padPreset(b.dataset.pp);if(!st.padOn){st.padOn=true;if(st.padKey==null&&!padBase())st.padKey=0;padFollow(true);renderTransport()}return this.render()}
+    if(b.dataset.harm){ensureCtx();c.harm=b.dataset.harm;E.padDeg=c.harm==="one"?null:(E.padDeg??0);seqStep=-1;saveMeta();if(!st.padOn){st.padOn=true;if(!padBase())st.padKey=0;renderTransport()}padFollow(false,Math.min(1.5,c.fade));padSeq();if(c.harm==="seq")seqTick();return this.render()}
+    if(b.dataset.prog!=null){ensureCtx();c.prog=+b.dataset.prog;seqStep=-1;saveMeta();padSeq();seqTick();return this.render()}
+    if(b.dataset.bars){c.bars=+b.dataset.bars;seqStep=-1;saveMeta();padSeq();seqTick();return this.render()}
     if(b.dataset.deg!=null){ensureCtx();if(c.harm==="seq"){c.harm="man";padSeq()}E.padDeg=+b.dataset.deg;padFollow(false,Math.min(1.2,c.fade));return this.render()}
     if(b.dataset.bpm){Metro.setBpm(Metro.bpm+(+b.dataset.bpm));return this.render()}
     if(b.dataset.sig){Metro.setSig(b.dataset.sig);if(Metro.on)Metro.start();return this.render()}
@@ -1804,6 +1818,7 @@ const PadMode={isOpen:false,tab:"tons",edit:false,
     else if(k==="mvol"){st.metroVol=v}
     saveMeta()}};
 $("#padMode").addEventListener("click",e=>PadMode.click(e));
+$("#padMode").addEventListener("pointerup",e=>{const k=e.target.closest("[data-dstyle]");if(!k)return;e.preventDefault();PadMode.setStyle(k.dataset.dstyle)});
 $("#padMode").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-drum]");if(!b||PadMode.edit)return;e.preventDefault();drumHit(+b.dataset.drum,1)});
 $("#padMode").addEventListener("input",e=>PadMode.input(e));
 $("#padMode").addEventListener("change",e=>{if(e.target.id==="pmBpm")e.target.value=Metro.bpm});
@@ -1851,3 +1866,4 @@ const _renderSideDock=renderSide;renderSide=function(...x){const r=_renderSideDo
 setInterval(()=>Dock.mark(),2000);
 try{if(!localStorage.getItem("ddsmt-tour"))setTimeout(()=>{if($("#imp").hidden&&$("#follow").hidden)$("#tour").hidden=false},1200)}catch(e){}
 Dock.mark();
+
