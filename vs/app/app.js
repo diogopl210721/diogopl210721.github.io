@@ -1,5 +1,5 @@
 "use strict";
-const APP_VER="202612060808";
+const APP_VER="202612061115";
 /* ===== Análise automática de pacotes de multitrack ===== */
 const KIND_RULES=[
   ["click",/click|clique|metr[oô]nomo|metronome/i],
@@ -677,7 +677,7 @@ function renderSections(){const el=$("#secrail"),d=E.cur,s=curSong();if(!s){el.i
   el.innerHTML=secs.map((x,i)=>`<button class="sec${i===ci?" cur":""}${isWaiting(i)?" queued":""}${E.vamp===i?" vamp":""}" data-sec="${i}" title="Tecla ${i+1} · toque duplo repete"><span class="nm">${esc(x.name)}</span><span class="sub">${E.vamp===i?"repetindo":"c "+(Math.round((x.start*r-(s.beatOffset||0))/bar)+1)}</span></button>`).join("")+
     `<button class="vampbtn${E.vamp!=null?" on":""}" id="bVamp" title="Repete a seção atual até soltar (V)"><svg class="icon" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg>${E.vamp!=null?"Soltar":"Repetir seção"}</button>`+
     `<button class="vampbtn min${E.min?" on":""}" data-act="min" title="A banda vira fundo e repete a parte até você tocar onde quer entrar (M)">🎙 ${E.min?(E.min.entering?"Entrando…":E.min.next!=null?"Entrar agora":"Sair da ministração"):"Ministrar"}</button>`+
-    `<button class="vampbtn ghost" data-act="stage" title="Tela de operação, estilo palco">⛶ Modo palco</button>`+(generic?orgBtn:"")+`<button class="vampbtn ghost" data-act="secedit" title="Renomear as partes">✎ Editar partes</button>`}
+    (generic?orgBtn:"")+`<button class="vampbtn ghost" data-act="secedit" title="Renomear as partes">✎ Editar partes</button>`}
 $("#secrail").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="bVamp")return toggleVamp(E.vamp);
   if(b.dataset.act==="org")return organizeSections(curSong());if(b.dataset.act==="secedit"){E.secEdit=true;renderSections();drawArr();return}if(secEditClick(b))return;
   if(b.dataset.act==="min")return toggleMin();if(b.dataset.act==="stage")return Stage.open();
@@ -1767,3 +1767,41 @@ document.addEventListener("keydown",e=>{if(!PadMode.isOpen)return;if(e.key==="Es
   const k=e.key.toLowerCase(),stop=()=>{e.preventDefault();e.stopImmediatePropagation()};let i="qwertyuiop[]".indexOf(k);if(i>=0){stop();return padSetKey(i)}
   i="zxcvbnm,./".indexOf(k);if(i>=0){stop();return drumHit(i,1)}if(e.key===" "){stop();Metro.toggle()}},true);
 PadMode.beatLoop();
+
+/* ================= Menu principal (dock) e folha "Mais" ================= */
+const MORE_ROWS=[["imp", "Importar música", "Pacote .zip, faixas soltas ou só o MP3", "M11 4h2v8.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM5 18h14v2H5z"], ["sala", "Sala do ministério", "A equipe acompanha ao vivo o que o líder toca", "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 19c0-3 3-5 6-5s6 2 6 5zm13 0c0-1.6-.6-3-1.7-4 2.6.1 5.7 1.5 5.7 4z"], ["conta", "Minha conta", "Entre para guardar o repertório na nuvem", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 8c0-3.3 3.6-6 8-6s8 2.7 8 6z"], ["aj", "Ajustes da música", "Tom, andamento, partes, cifra e click", "M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4zM13 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"], ["bless", "Abençoar o projeto", "Oferta voluntária por Pix para manter o app grátis", "M12 21s-7-4.4-9.3-9A5 5 0 0 1 12 6a5 5 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z"], ["help", "Como usar", "O que cada botão do menu faz", "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 16h-2v-2h2zm2-7.3c-.6.8-1.6 1.2-2 2v.8h-2v-1c0-1.6 1.5-2.2 2-2.8.5-.6.3-1.7-1-1.7-1 0-1.5.7-1.6 1.4L8.5 9C8.8 7.3 10.2 6 12.1 6c2.6 0 3.9 2.6 2.9 4.7z"], ["web", "Conhecer o VS", "Página de apresentação do DDS MultiTrack", "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.9a15 15 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.1 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.9 1.9-4zM4.3 14a8 8 0 0 1 0-4h3.4a16 16 0 0 0 0 4zm.8 2h2.9c.3 1.3.8 2.5 1.4 3.6A8 8 0 0 1 5.1 16zM8 8H5.1a8 8 0 0 1 4.3-3.6C8.8 5.5 8.3 6.7 8 8zm4 12c-.8-1.1-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.9-1.9 4zm2.3-6H9.7a14 14 0 0 1 0-4h4.6a14 14 0 0 1 0 4zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h2.9a8 8 0 0 1-4.3 3.6zm1.7-5.6a16 16 0 0 0 0-4h3.4a8 8 0 0 1 0 4z"]];
+const Dock={
+  go(k){const more=$("#more");if(k==="mais"){this.openMore();return}more.hidden=true;
+    if(k==="palco"){if(PadMode.isOpen)PadMode.close();if(!Stage.isOpen)Stage.open();return this.mark()}
+    if(k==="pad"){if(Stage.isOpen)Stage.close();if(!PadMode.isOpen)PadMode.open();return this.mark()}
+    if(Stage.isOpen)Stage.close();if(PadMode.isOpen)PadMode.close();
+    S.tab=k==="set"?"set":"tracks";if(k==="set")S.side="set";renderSide();scrollTo({top:0,behavior:"smooth"});if(S.tab==="tracks")requestAnimationFrame(drawArr);this.mark()},
+  cur(){if(!$("#more").hidden)return"mais";if(Stage.isOpen)return"palco";if(PadMode.isOpen)return"pad";return S.tab==="set"?"set":S.tab==="cfg"?"mais":"tocar"},
+  mark(){const c=this.cur();document.querySelectorAll("#dock button").forEach(b=>{b.classList.toggle("on",b.dataset.go===c);b.setAttribute("aria-current",b.dataset.go===c?"page":"false")});
+    const lv=$("#dockLive");if(lv)lv.hidden=!(typeof Live!=="undefined"&&Live.cur)},
+  openMore(){const user=typeof Sync!=="undefined"&&Sync.user,live=typeof Live!=="undefined"&&Live.cur;
+    $("#moreList").innerHTML=MORE_ROWS.map(([k,t,d,ic])=>{let tt=t,dd=d,tag="";
+      if(k==="conta"&&user){tt="Minha conta";dd=(Sync.user.email||"Conectado")+" · repertório sincronizado"}
+      if(k==="sala"&&live){dd="Você está na sala "+esc(Live.cur.nome||"")+(Live.papel==="lider"?" como líder":"");tag='<span class="tag">ao vivo</span>'}
+      if(k==="aj"&&!curSong())return"";
+      return`<button data-more="${k}"><span class="ic"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ic}"/></svg></span><span><b>${esc(tt)}</b><small>${dd}</small></span>${tag}</button>`}).join("");
+    $("#ano2").textContent=new Date().getFullYear();$("#more").hidden=false;this.mark()},
+  more(k){$("#more").hidden=true;
+    if(k==="imp"){if(Stage.isOpen)Stage.close();if(PadMode.isOpen)PadMode.close();$("#bImport").click()}
+    else if(k==="sala")$("#bSala").click();
+    else if(k==="conta")openAccount();
+    else if(k==="aj"){if(Stage.isOpen)Stage.close();if(PadMode.isOpen)PadMode.close();S.tab="cfg";S.side="cfg";renderSide();scrollTo({top:0,behavior:"smooth"})}
+    else if(k==="bless")openBless();
+    else if(k==="help")$("#tour").hidden=false;
+    else if(k==="web")location.href="../";
+    this.mark()}};
+$("#dock").addEventListener("click",e=>{const b=e.target.closest("button[data-go]");if(b)Dock.go(b.dataset.go)});
+$("#more").addEventListener("click",e=>{if(e.target===$("#more")||e.target.closest("[data-moreclose]")){$("#more").hidden=true;return Dock.mark()}const b=e.target.closest("[data-more]");if(b)Dock.more(b.dataset.more)});
+$("#tour").addEventListener("click",e=>{if(e.target===$("#tour")||e.target.closest("[data-tourok]")){$("#tour").hidden=true;try{localStorage.setItem("ddsmt-tour","1")}catch(x){}}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("#more").hidden){$("#more").hidden=true;Dock.mark()}if(!$("#tour").hidden)$("#tour").hidden=true}});
+/* mantém o menu em dia quando as telas abrem ou fecham por outros caminhos */
+["open","close"].forEach(fn=>{const s0=Stage[fn].bind(Stage);Stage[fn]=function(...x){const r=s0(...x);Dock.mark();return r};const p0=PadMode[fn].bind(PadMode);PadMode[fn]=function(...x){const r=p0(...x);Dock.mark();return r}});
+const _renderSideDock=renderSide;renderSide=function(...x){const r=_renderSideDock(...x);Dock.mark();return r};
+setInterval(()=>Dock.mark(),2000);
+try{if(!localStorage.getItem("ddsmt-tour"))setTimeout(()=>{if($("#imp").hidden&&$("#follow").hidden)$("#tour").hidden=false},1200)}catch(e){}
+Dock.mark();

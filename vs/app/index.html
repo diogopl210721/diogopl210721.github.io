@@ -557,6 +557,55 @@ body.stage-on{overflow:hidden}body.stage-on .minibar{display:none}
 }
 @media (min-width:761px){.pm-tabs{display:none}}
 .pm-col>.pm-sl{flex:none}.pm-bpm input{font-size:34px!important}
+
+/* ---------- Menu principal: barra embaixo (celular e tablet) e trilho lateral (computador) ---------- */
+:root{--dockH:calc(64px + env(safe-area-inset-bottom,0px));--dockW:88px}
+.appbar .bless-btn,.appbar .sala-btn,.appbar .pad-btn,.appbar .stage-btn,.welcome,.mtabs,body>.dds-ad,body>.foot{display:none!important}
+.dock{position:fixed;z-index:70;display:flex;background:color-mix(in srgb,#0a0d14 94%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.dock button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:transparent;color:var(--muted);font-weight:700;font-size:11.5px;border-radius:14px;padding:6px 2px;min-width:0}
+.dock button .icon{width:24px;height:24px;transition:transform .15s}
+.dock button.on{color:var(--fg)}.dock button.on .icon{color:var(--accent)}
+.dock button.on::before{content:"";position:absolute;inset:4px 10%;border-radius:12px;background:var(--accent-soft);z-index:-1}
+.dock button[data-go="palco"].on .icon{color:#b48cff}.dock button[data-go="palco"].on::before{background:rgb(180 140 255 / .14)}
+.dock button[data-go="pad"].on .icon{color:var(--k-pad)}.dock button[data-go="pad"].on::before{background:rgb(181 140 255 / .14)}
+.dock .dot{position:absolute;top:8px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 0 2px #0a0d14}
+#follow:not([hidden])~.dock{display:none}
+.overlay{z-index:75}.busy{z-index:80}.toast{z-index:81}
+@media (max-width:1100px){
+  .dock{left:0;right:0;bottom:0;height:var(--dockH);padding:4px max(6px,env(safe-area-inset-left)) env(safe-area-inset-bottom) max(6px,env(safe-area-inset-right));border-top:1px solid var(--line)}
+  body{padding-bottom:calc(var(--dockH) + 20px)}
+  .minibar{bottom:var(--dockH)!important}
+  body{padding-bottom:calc(var(--dockH) + 110px)}
+  .stage,.padmode{bottom:var(--dockH)!important}
+  body[data-tab="set"] .arr,body[data-tab="cfg"] .arr,body[data-tab="tracks"] .side{display:none}
+  body[data-tab="set"] .hero,body[data-tab="cfg"] .hero,body[data-tab="set"] .secrail,body[data-tab="cfg"] .secrail{display:none}
+  body[data-tab="set"] .side .seg,body[data-tab="cfg"] .side .seg{display:none}
+}
+@media (min-width:761px) and (max-width:1100px){.minibar{display:none!important}body{padding-bottom:calc(var(--dockH) + 24px)}}
+@media (min-width:1101px){
+  .dock{top:0;bottom:0;left:0;width:var(--dockW);flex-direction:column;justify-content:flex-start;gap:6px;padding:84px 8px 16px;border-right:1px solid var(--line)}
+  .dock button{flex:none;height:68px;font-size:12px}
+  body{padding-left:var(--dockW)}
+  .stage,.padmode{left:var(--dockW)!important}
+  .dock button[data-go="mais"]{margin-top:auto}
+}
+/* folha "Mais" */
+.sheet{align-items:end}
+.dialog.more,.dialog.tour{width:min(560px,100%);max-height:calc(100dvh - 40px);overflow:auto;display:flex;flex-direction:column;gap:14px}
+.more-h{display:flex;align-items:center;justify-content:space-between}.more-h h2{margin:0;font-family:var(--f-display);font-size:22px}
+.more-h .x{position:static!important}
+.more-list{display:flex;flex-direction:column;gap:6px}
+.more-list button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:10px 12px;border-radius:14px;background:var(--surface-2)}
+.more-list button .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--surface-3)}.more-list .icon{width:22px;height:22px}
+.more-list b{display:block;font-size:15px}.more-list small{display:block;color:var(--muted);font-size:12.5px;font-weight:500}
+.more-list .tag{font-size:11px;font-weight:800;padding:4px 8px;border-radius:999px;background:rgb(255 77 94 / .16);color:#ff8a96}
+.more-dds{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(120deg,#13203a,#1b1530)}
+.more-dds span{color:var(--muted);font-size:13px}.more-foot{margin:0;text-align:center;font-size:12px;color:var(--muted)}
+.tour-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.tour-list li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start}.tour-list .icon{width:26px;height:26px;margin:6px;color:var(--accent)}
+.tour-list b{display:block}.tour-list span{color:var(--muted);font-size:14px}
+@media (min-width:761px){.sheet{align-items:center}}
+@media (max-width:760px){.dialog.more,.dialog.tour{border-radius:22px 22px 0 0;margin-bottom:calc(-1 * env(safe-area-inset-bottom,0px));padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 
@@ -692,7 +741,7 @@ body.stage-on{overflow:hidden}body.stage-on .minibar{display:none}
       <button data-pane="parts"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg><span>Partes</span></button>
       <button data-pane="mix"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h2v6h2v2H8v10H6V11H4V9h2zm6 0h2v12h2v2h-2v4h-2v-4h-2v-2h2zm6 0h2v4h2v2h-2v12h-2V9h-2V7h2z"/></svg><span>Mixer</span></button>
       <button data-pane="set"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h14v2H3zm0 5h14v2H3zm0 5h9v2H3zm13 0 5 3-5 3z"/></svg><span>Repertório</span></button>
-      <button data-pane="pad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg><span>Pad</span></button>
+      <button data-pane="pad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg><span>Timbres</span></button>
     </nav>
   </div>
 </section>
@@ -705,13 +754,32 @@ body.stage-on{overflow:hidden}body.stage-on .minibar{display:none}
   </div>
   <input type="file" id="pmDrumFile" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff,.ogg,.flac" hidden>
 </section>
+<div class="overlay sheet" id="more" hidden><div class="dialog more" role="dialog" aria-modal="true" aria-labelledby="moreTitle">
+  <div class="more-h"><h2 id="moreTitle">Mais opções</h2><button class="btn-ghost x" data-moreclose aria-label="Fechar">✕</button></div>
+  <div class="more-list" id="moreList"></div>
+  <section class="more-dds"><b>A DDS Inovação resolve a sua dor.</b><span>Sistemas, aplicativos e sites sob medida para igrejas, ministérios e empresas.</span>
+    <div class="row"><a class="wa" href="https://wa.me/5541991542931?text=Ol%C3%A1%20Diogo!%20Vim%20pelo%20DDS%20MultiTrack%20e%20quero%20um%20or%C3%A7amento." target="_blank" rel="noopener">Pedir orçamento</a><a class="btn-link" href="https://www.ddsinovacao.com.br" target="_blank" rel="noopener">Conhecer a DDS</a></div></section>
+  <p class="more-foot">© <span id="ano2">2026</span> DDS Inovação · DDS MultiTrack, grátis para igrejas</p>
+</div></div>
+<div class="overlay sheet" id="tour" hidden><div class="dialog tour" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+  <h2 id="tourTitle">Conheça o menu</h2><p class="muted">Tudo o que o app faz está nestes cinco botões, sempre à mão.</p>
+  <ul class="tour-list">
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><div><b>Tocar</b><span>A música aberta: play, partes, cifra e as faixas com mudo e solo.</span></div></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h13v2H3zm0 5h13v2H3zm0 5h8v2H3zm12 0 6 3.5-6 3.5z"/></svg><div><b>Repertório</b><span>A lista do culto. Escolha a próxima música ou monte um repertório novo.</span></div></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zm2 2v8h14V6zM8 19h8v2H8z"/></svg><div><b>Palco</b><span>Tela grande para conduzir no altar: mapa da música, mixer, ministrar e repetir.</span></div></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg><div><b>Pad</b><span>Pad nos 12 tons, bateria de pads, metrônomo e teclado MIDI, mesmo sem música.</span></div></li>
+    <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg><div><b>Mais</b><span>Importar música, Sala da equipe, sua conta, ajustes da música e oferta.</span></div></li>
+  </ul>
+  <button class="btn-primary" data-tourok>Entendi</button>
+</div></div>
+<nav class="dock" id="dock" aria-label="Menu principal"><button data-go="tocar" class="on"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Tocar</span></button><button data-go="set"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h13v2H3zm0 5h13v2H3zm0 5h8v2H3zm12 0 6 3.5-6 3.5z"/></svg><span>Repertório</span></button><button data-go="palco"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H3zm2 2v8h14V6zM8 19h8v2H8z"/></svg><span>Palco</span></button><button data-go="pad"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg><span>Pad</span></button><button data-go="mais"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg><span>Mais</span><i class="dot" id="dockLive" hidden></i></button></nav>
 <div class="busy" id="busy" hidden><span id="busyLabel"></span><div class="bar"><i id="busyBar"></i></div></div>
 <div class="toast" id="toast" hidden></div>
 <datalist id="secNames"><option>Intro</option><option>Verso</option><option>Verso 1</option><option>Verso 2</option><option>Pré-refrão</option><option>Refrão</option><option>Ponte</option><option>Instrumental</option><option>Interlúdio</option><option>Tag</option><option>Final</option></datalist>
 
 <script src="vendor/jszip.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=202612060808"></script>
+<script src="app.js?v=202612061115"></script>
 
 </body>
 </html>
