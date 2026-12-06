@@ -543,6 +543,11 @@ body.stage-on{overflow:hidden}body.stage-on .minibar{display:none}
 .pm-pad{aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:2px;padding:10px;border-radius:14px;text-align:left;background:color-mix(in srgb,var(--c) 14%,#121722);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .pm-pad b{font:800 clamp(13px,1.6vw,17px)/1.1 var(--f-display);color:var(--c)}.pm-pad small{font-size:11px;color:var(--muted)}
 .pm-pad.hit{animation:padhit .35s ease-out}.pm-pad.edit{border-style:dashed}
+.pm-pads.eqm{grid-template-columns:repeat(4,1fr);gap:6px}.pm-pads.eqm .pm-pad{aspect-ratio:auto;min-height:52px;padding:7px 8px;border-radius:10px}.pm-pads.eqm .pm-pad b{font-size:12px}.pm-pads.eqm .pm-pad small{font-size:10px}
+.pm-pad.sel{border-width:2px;border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 30%,transparent)}
+.pm-eq{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--c) 7%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,var(--line))}
+.pm-eq .pm-sl{flex:none;min-width:0;padding:6px 10px;gap:4px 8px}.pm-eq .pm-sl span{min-width:118px}.pm-eq .pm-sl em{min-width:78px;text-align:right}
+@media(max-width:520px){.pm-eq .pm-sl{flex-wrap:wrap}.pm-eq .pm-sl span{min-width:0;flex:1}.pm-eq .pm-sl input{order:3;flex-basis:100%}}
 @keyframes padhit{0%{background:var(--c);transform:scale(.95)}100%{background:color-mix(in srgb,var(--c) 14%,#121722);transform:none}}
 .pm-harm{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;background:rgb(181 140 255 / .06);border:1px solid var(--line)}.pm-lbl{font-size:13px;color:var(--muted);margin-right:4px}
 .pm-help{margin:0;font-size:12px;color:var(--muted)}.pm-resets{display:flex;flex-wrap:wrap;gap:6px}
@@ -780,7 +785,7 @@ body.stage-on{overflow:hidden}body.stage-on .minibar{display:none}
 
 <script src="vendor/jszip.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=202612061651"></script>
+<script src="app.js?v=202612061715"></script>
 
 </body>
 </html>
