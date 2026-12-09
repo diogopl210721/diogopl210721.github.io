@@ -684,7 +684,7 @@ async function otimizarRota() {
     toast("🗺️ Localizando a base…", 3000);
     const bc = S.config.base_rota || {};
     const fim = bc.lat && bc.lng ? { lat: +bc.lat, lng: +bc.lng } : await geocodificar(baseRota());
-    if (!fim) return toast("Não encontrei o endereço da base no mapa. Confira em ✏️ Base.", 5000);
+    if (!fim) { toast("Não achei o endereço da chegada no mapa. Escolha de novo na lista.", 5000); setTimeout(() => editarBase(true), 300); return; }
     const pts = []; let n = 0;
     for (const p of paradas) {
       const cache = geoCache()[p.addr];
@@ -732,15 +732,14 @@ function buscarEndereco(q) {
   _buscaT = setTimeout(async () => {
     const n = ++_buscaN; let L = [];
     try {
-      const r = await fetch(`https://photon.komoot.io/api/?limit=7&lat=-25.43&lon=-49.27&q=${encodeURIComponent(q)}`);
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 3500); // Photon às vezes fica lento: não trava
+      const r = await fetch(`https://photon.komoot.io/api/?limit=7&lat=-25.43&lon=-49.27&q=${encodeURIComponent(q)}`, { signal: ac.signal });
+      clearTimeout(t);
       const d = await r.json();
       L = (d.features || []).filter(f => !f.properties.countrycode || f.properties.countrycode === "BR")
         .map(f => ({ ...rotuloEnd(f.properties), lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] }));
     } catch (e) {}
-    if (!L.length) try {
-      const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&countrycodes=br&q=" + encodeURIComponent(q), { headers: { "Accept-Language": "pt-BR" } });
-      L = (await r.json()).map(x => { const a = x.address || {}; return { ...rotuloEnd({ name: x.name, street: a.road, housenumber: a.house_number, district: a.suburb || a.neighbourhood, city: a.city || a.town || a.village, state: a.state }), lat: +x.lat, lng: +x.lon }; });
-    } catch (e) {}
+    if (!L.length) L = await buscaNominatim(q);
     if (n !== _buscaN) return; // chegou resposta de uma busca mais nova
     L = L.filter((x, i, a) => x.texto && a.findIndex(y => y.texto === x.texto) === i);
     S._sugEnd = L;
@@ -748,6 +747,28 @@ function buscarEndereco(q) {
     b.innerHTML = L.length ? L.map((x, i) => `<button type="button" onclick="escolherEndereco(${i})"><b>📍 ${esc(x.titulo)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</button>`).join("")
       : `<div class="b-sug-msg">Nada encontrado. Tente rua + número + cidade.</div>`;
   }, 400);
+}
+function limparEnd(q) {
+  return q.replace(/^\s*(tua|ria|rus|ru|r\.?|r)\s+/i, "Rua ").replace(/^\s*(av|av\.)\s+/i, "Avenida ").replace(/\s+/g, " ").trim();
+}
+async function buscaNominatim(q) {
+  const tenta = async t => {
+    try {
+      const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&countrycodes=br&viewbox=-50.2,-24.9,-48.6,-26.0&q=" + encodeURIComponent(t), { headers: { "Accept-Language": "pt-BR" } });
+      return (await r.json()).map(x => { const a = x.address || {}; return { ...rotuloEnd({ name: x.name, street: a.road, housenumber: a.house_number || (t.match(/\b\d{1,5}\b/) || [])[0], district: a.suburb || a.neighbourhood, city: a.city || a.town || a.village, state: a.state }), lat: +x.lat, lng: +x.lon }; });
+    } catch (e) { return []; }
+  };
+  const q1 = limparEnd(q); let L = await tenta(q1);
+  if (!L.length) { const semNum = q1.replace(/,?\s*\b\d{1,5}\b/g, "").trim(); if (semNum !== q1 && semNum.length > 3) L = await tenta(semNum); }
+  return L;
+}
+async function usarLocalAtualBase() {
+  const box = document.getElementById("b_sug"); if (box) box.innerHTML = `<div class="b-sug-msg">📍 Pegando sua localização…</div>`;
+  const g = await onde();
+  if (!g) { if (box) box.innerHTML = `<div class="b-sug-msg">Não consegui pegar a localização. Libere o GPS para o site.</div>`; return; }
+  S._baseSel = { texto: `Local atual (${g.lat.toFixed(5)}, ${g.lng.toFixed(5)})`, lat: g.lat, lng: g.lng };
+  document.getElementById("b_end").value = S._baseSel.texto;
+  if (box) box.innerHTML = `<div class="b-sug-msg ok">✓ Localização atual marcada</div>`;
 }
 function escolherEndereco(i) {
   const x = (S._sugEnd || [])[i]; if (!x) return;
@@ -762,16 +783,24 @@ function editarBase(depoisOtimizar) {
     <p class="sub">Onde a rota termina. Digite e escolha na lista — fica salvo em todos os seus aparelhos.</p>
     <div class="field"><label>Nome</label><input class="input" id="b_nome" value="${esc((S.config.base_rota || {}).nome || "Consigaz")}"></div>
     <div class="field b-busca"><label>Endereço</label><input class="input" id="b_end" value="${esc(baseRota())}" placeholder="Digite rua, local ou empresa…" autocomplete="off" oninput="buscarEndereco(this.value)" onfocus="this.select()">
-      <div id="b_sug" class="b-sug"></div></div>
+      <div id="b_sug" class="b-sug"></div>
+      <button type="button" class="b-aqui" onclick="usarLocalAtualBase()">📍 Usar onde estou agora</button></div>
     <div class="err" id="b_err"></div>
     <button class="btn block" onclick="salvarBase(${depoisOtimizar ? "true" : "false"})">Salvar base</button>`);
 }
 async function salvarBase(depoisOtimizar) {
   const end = document.getElementById("b_end").value.trim(), nome = document.getElementById("b_nome").value.trim() || "Consigaz";
   if (end.length < 8) { document.getElementById("b_err").textContent = "Digite o endereço completo (rua, número e cidade)."; return; }
-  const sel = S._baseSel && S._baseSel.texto === end ? S._baseSel : null;
-  const valor = sel ? { nome, endereco: end, lat: sel.lat, lng: sel.lng } : { nome, endereco: end };
-  if (sel) { const cc = geoCache(); cc[end] = { lat: sel.lat, lng: sel.lng }; lsSet("ocv_geo", JSON.stringify(cc)); }
+  let sel = S._baseSel && S._baseSel.texto === end ? S._baseSel : null;
+  if (!sel) { // digitou sem escolher na lista: tenta achar no mapa antes de salvar
+    document.getElementById("b_err").textContent = "Procurando no mapa…";
+    const L = await buscaNominatim(end);
+    if (!L.length) { document.getElementById("b_err").textContent = "Não achei esse endereço no mapa. Confira a digitação e escolha uma sugestão da lista (ou use 📍 onde estou agora)."; return; }
+    sel = L[0]; document.getElementById("b_err").textContent = "";
+  }
+  const endFinal = sel.texto && !/^Local atual/.test(sel.texto) && sel !== S._baseSel ? sel.texto : end;
+  const valor = { nome, endereco: endFinal, lat: sel.lat, lng: sel.lng };
+  { const cc = geoCache(); cc[endFinal] = { lat: sel.lat, lng: sel.lng }; lsSet("ocv_geo", JSON.stringify(cc)); }
   const r = await rpc("ocv_salvar_config", { p_token: S.token, p_chave: "base_rota", p_valor: valor }).catch(e => ({ ok: false, erro: e.message }));
   if (!r.ok) { document.getElementById("b_err").textContent = r.erro; return; }
   S.config.base_rota = valor; S.rotaOtim = null; fecharModal(); toast("Base salva ✓");
