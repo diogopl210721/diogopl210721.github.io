@@ -514,7 +514,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   // a central do croqui acompanha o modelo escolhido (avaliação / projeto)
   useEffect(() => { if (!centralPadrao?.kit) return; const muda = itens.some((i) => i.t === 'central' && i.doModelo && JSON.stringify(i.kit) !== JSON.stringify(centralPadrao.kit)); if (muda) setItens((l) => l.map((i) => (i.t === 'central' && i.doModelo ? { ...i, ...centralPadrao } : i)), true); }, [JSON.stringify(centralPadrao?.kit)]); // eslint-disable-line
   const nAnt = useRef(itens.length);
-  useEffect(() => { if (nAnt.current === 0 && itens.length > 0) setTimeout(enquadrar, 30); nAnt.current = itens.length; }, [itens.length]); // eslint-disable-line
+  useEffect(() => { if (nAnt.current === 0 && itens.length > 1) setTimeout(enquadrar, 30); /* só quando entra um conjunto (modelo, foto, IA) */ nAnt.current = itens.length; }, [itens.length]); // eslint-disable-line
   const asp = wrap.current ? wrap.current.clientHeight / wrap.current.clientWidth : 0.7;
   const V = vb || [-5, -5, 40];
   const pt = (e) => { const s = svg.current; const p = s.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(s.getScreenCTM().inverse()); return [q.x, q.y]; };
@@ -539,7 +539,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
     const modo = croqui.cotaAuto, extra = modo === 'nunca' ? [] : cotasPara(novo, itens);
     if (modo === 'sempre') setItens((l) => [...l, novo, ...extra]);
     else { setItens((l) => [...l, novo]); if (extra.length) setPergunta({ id: novo.id, tipo: novo.t === 'central' ? 'central' : 'obj', n: extra.length, d: novo.t !== 'central' ? cotaEntre(itens.filter((i) => i.t === 'central').map((c) => [c, cotaEntre(c, novo)?.d ?? 99]).sort((x, y) => x[1] - y[1])[0][0], novo)?.d : null }); }
-    setSel(novo.id); setFerr('sel');
+    setSel(novo.id); if (!['tubo', 'mang', 'muro', 'divisa'].includes(novo.t)) setFerr('sel'); // linhas continuam na mesma ferramenta
   };
   const aceitarCota = (sempre) => { const novo = itens.find((i) => i.id === pergunta?.id); setPergunta(null); if (!novo && !sempre) return; salvar((cq) => ({ ...cq, ...(sempre ? { cotaAuto: 'sempre' } : {}), itens: [...(cq.itens || []), ...(novo ? cotasPara(novo, cq.itens || []) : [])] })); };
   const mudar = (p, semHist) => setItens((l) => l.map((i) => (i.id === sel ? { ...i, ...p } : i)), semHist);
@@ -560,7 +560,11 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
     }
     const q = snap(p);
     if (['edif', 'piso'].includes(ferr)) { setRasc({ t: ferr, a: q, b: q }); arr.current = { k: 'rasc' }; return; }
-    if (['rua', 'divisa', 'muro', 'tubo', 'mang', 'cota', 'seta'].includes(ferr)) { setRasc({ t: ferr, a: q, b: q }); arr.current = { k: 'rasc' }; return; }
+    if (['rua', 'divisa', 'muro', 'tubo', 'mang', 'cota', 'seta'].includes(ferr)) {
+      // começando perto da ponta de um tubo/muro/cerca já desenhado: continua a mesma linha
+      if (['tubo', 'mang', 'muro', 'divisa'].includes(ferr)) { const lim = Math.max(0.5, hs * 2.5); let best = null; for (const i of itens) { if (i.t !== ferr || !i.pts) continue; for (const [fim, pt] of [['fim', i.pts[i.pts.length - 1]], ['ini', i.pts[0]]]) { const d = Math.hypot(pt[0] - p[0], pt[1] - p[1]); if (d < lim && (!best || d < best.d || (i.id === sel && d <= best.d))) best = { d, id: i.id, fim, pt }; } } if (best) { setRasc({ t: ferr, a: best.pt, b: best.pt, cont: best }); arr.current = { k: 'rasc' }; return; } }
+      setRasc({ t: ferr, a: q, b: q }); arr.current = { k: 'rasc' }; return;
+    }
     if (ferr === 'texto') { const id = uid(); setItens((l) => [...l, { id, t: 'texto', x: q[0], y: q[1], nome: '', tam: 0.6 }]); setSel(id); setFerr('sel'); setEditTxt({ id, novo: true }); return; }
     if (ferr === 'bobtail' || ferr === 'simb') { const k2 = ferr === 'bobtail' ? 'bobtail' : simb; colocar({ id: uid(), t: 'simb', k: k2, x: q[0], y: q[1], rot: 0 }); return; }
     if (ferr === 'central') { const kit = kitNovo || centralPadrao?.kit || { tanque: 'B190', qtd: 1 }, d = cqDaCentral(kit) || { w: 1.5, h: 1.25 }, igual = !!centralPadrao?.kit && JSON.stringify(kit) === JSON.stringify(centralPadrao.kit), c = { ...d, kit, tanque: kit.tanque, qtd: kit.qtd, nome: igual ? centralPadrao.nome : nomeKit(kit) }; colocar({ id: uid(), t: 'central', x: q[0], y: q[1], rot: 0, ...c, doModelo: igual }); }
@@ -596,7 +600,8 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
     // toque duplo (sem arrastar) no mesmo item abre a edição do texto
     if (a?.k === 'mover' && !a.hist) { const agora = Date.now(), id = a.it0.id; if (ultToque.current.id === id && agora - ultToque.current.t < 400 && temTexto(a.it0)) { setEditTxt({ id }); ultToque.current = {}; } else ultToque.current = { id, t: agora }; }
     if (a?.k === 'rasc' && rasc) {
-      const { t, a: A, b: B } = rasc; setRasc(null);
+      const { t, a: A, b: B, cont } = rasc; setRasc(null);
+      if (cont && Math.hypot(B[0] - A[0], B[1] - A[1]) >= 0.3) { setItens((l) => l.map((i) => (i.id === cont.id ? { ...i, pts: cont.fim === 'fim' ? [...i.pts, B] : [B, ...i.pts] } : i))); setSel(cont.id); return; }
       if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 0.3) return;
       const id = uid();
       if (t === 'edif' || t === 'piso') colocar({ id, t, x: r1((A[0] + B[0]) / 2), y: r1((A[1] + B[1]) / 2), w: r1(Math.abs(B[0] - A[0])), h: r1(Math.abs(B[1] - A[1])), rot: 0, ...(t === 'edif' ? { nome: 'EDIFICAÇÃO' } : { tex: texPiso }) });
@@ -646,7 +651,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   const rascItem = rasc && (['edif', 'piso'].includes(rasc.t) ? { id: 'r', t: rasc.t, x: (rasc.a[0] + rasc.b[0]) / 2, y: (rasc.a[1] + rasc.b[1]) / 2, w: Math.abs(rasc.b[0] - rasc.a[0]) || 0.1, h: Math.abs(rasc.b[1] - rasc.a[1]) || 0.1, tex: texPiso, nome: `${fmt(Math.abs(rasc.b[0] - rasc.a[0]), 1)} × ${fmt(Math.abs(rasc.b[1] - rasc.a[1]), 1)} m` } : { id: 'r', t: rasc.t === 'seta' || rasc.t === 'mang' ? rasc.t : rasc.t === 'cota' ? 'cota' : rasc.t, pts: [rasc.a, rasc.b], larg: 7, calc: 2 });
   const comp = rasc && !['edif', 'piso'].includes(rasc.t) ? Math.hypot(rasc.b[0] - rasc.a[0], rasc.b[1] - rasc.a[1]) : null;
   const f = croqui.fundo;
-  const dica = calib ? (calib.a ? (calib.b ? 'Digite a medida real entre os dois pontos.' : 'Toque no 2º ponto da medida conhecida.') : 'Toque no 1º ponto de uma medida que você conhece no fundo (ex.: largura do lote).') : ferr === 'sel' ? (sel ? 'Arraste para mover. Arraste o nome para mudar ele de lugar. Bolinha verde: girar.' : 'Toque num item para editar. Arraste o vazio para andar; dois dedos dão zoom.') : ['edif', 'piso'].includes(ferr) ? 'Arraste de um canto ao outro.' : ['rua', 'divisa', 'muro', 'tubo', 'mang', 'cota', 'seta'].includes(ferr) ? 'Arraste do começo ao fim (trava em 15°).' : 'Toque onde quer colocar.';
+  const dica = calib ? (calib.a ? (calib.b ? 'Digite a medida real entre os dois pontos.' : 'Toque no 2º ponto da medida conhecida.') : 'Toque no 1º ponto de uma medida que você conhece no fundo (ex.: largura do lote).') : ferr === 'sel' ? (sel ? 'Arraste para mover. Arraste o nome para mudar ele de lugar. Bolinha verde: girar.' : 'Toque num item para editar. Arraste o vazio para andar; dois dedos dão zoom.') : ['edif', 'piso'].includes(ferr) ? 'Arraste de um canto ao outro.' : ['tubo', 'mang', 'muro', 'divisa'].includes(ferr) ? 'Arraste para desenhar. Para seguir, arraste de novo a partir da ponta (bolinha). Toque em Mover (seta) para terminar.' : ['rua', 'divisa', 'muro', 'tubo', 'mang', 'cota', 'seta'].includes(ferr) ? 'Arraste do começo ao fim (trava em 15°).' : 'Toque onde quer colocar.';
 
   return (
     <div className={`cqed${cheia ? ' cheia' : ''}`}>
@@ -677,6 +682,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
           {rascItem && <g opacity={0.75}><Item it={rascItem} /></g>}
           {comp != null && <T x={rasc.b[0]} y={rasc.b[1] - hs * 2} tam={hs * 1.6} cor="#1d4ed8" fundo="#fff">{fmt(comp, 1)} m</T>}
           {alcas}
+          {['tubo', 'mang', 'muro', 'divisa'].includes(ferr) && !rasc && itens.filter((i) => i.t === ferr && i.pts).flatMap((i) => [i.pts[0], i.pts[i.pts.length - 1]].map((pt, k) => <circle key={i.id + k} cx={pt[0]} cy={pt[1]} r={hs} fill="#dbeafe" stroke="#2563eb" strokeWidth={hs / 3} style={{ pointerEvents: 'none' }} />))}
           {calib?.a && <circle cx={calib.a[0]} cy={calib.a[1]} r={hs} fill="#7c3aed" />}{calib?.b && <><circle cx={calib.b[0]} cy={calib.b[1]} r={hs} fill="#7c3aed" /><line x1={calib.a[0]} y1={calib.a[1]} x2={calib.b[0]} y2={calib.b[1]} stroke="#7c3aed" strokeWidth={hs / 2} /></>}
         </svg>
         <div className="cq-zoom"><button onClick={() => setVb([V[0] + V[2] * 0.1, V[1] + V[2] * asp * 0.1, V[2] * 0.8])}>＋</button><button onClick={() => setVb([V[0] - V[2] * 0.125, V[1] - V[2] * asp * 0.125, V[2] * 1.25])}>−</button><button title="Ver tudo" onClick={enquadrar}>⤢</button><button title="Desfazer" disabled={!hist.length} onClick={desfazer}>↶</button>{!cheia && <button className="cq-btn-cheia" title="Tela cheia" onClick={() => { setCheia(true); setTimeout(enquadrar, 180); }}>⛶</button>}</div>
