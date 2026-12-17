@@ -93,10 +93,10 @@ export function resolverCotas(itens) {
   return itens.flatMap((i) => {
     if (i.t !== 'cota' || !i.auto) return [i];
     const c = por[i.auto.a]; if (!c) return [];
-    if (i.auto.dim) { const cs = cantos(c), an = ((c.rot || 0) * Math.PI) / 180, off = 0.7; const [p, q, n] = i.auto.dim === 'w' ? [cs[3], cs[2], [-Math.sin(an), Math.cos(an)]] : [cs[1], cs[2], [Math.cos(an), Math.sin(an)]]; return [{ ...i, pts: [[p[0] + n[0] * off, p[1] + n[1] * off], [q[0] + n[0] * off, q[1] + n[1] * off]] }]; }
+    if (i.auto.dim) { const cs = cantos(c), an = ((c.rot || 0) * Math.PI) / 180, off = 0.7; const [p, q, n] = i.auto.dim === 'w' ? [cs[0], cs[1], [Math.sin(an), -Math.cos(an)]] : [cs[1], cs[2], [Math.cos(an), Math.sin(an)]]; return [{ ...i, ref: [c.x, c.y], pts: [[p[0] + n[0] * off, p[1] + n[1] * off], [q[0] + n[0] * off, q[1] + n[1] * off]] }]; }
     const o = por[i.auto.b]; if (!o) return [];
     const r = cotaEntre(c, o); if (!r || r.d < 0.05) return [];
-    return [{ ...i, pts: [r.a, r.b] }];
+    return [{ ...i, ref: [c.x, c.y], pts: [r.a, r.b] }];
   });
 }
 export function caixaItens(itens0) {
@@ -105,7 +105,7 @@ export function caixaItens(itens0) {
   for (const it of itens) {
     const S = it.t === 'simb' ? SIMBOLOS[it.k] : null;
     const pts = it.pts || (S ? cantos({ ...it, w: (it.w || S.w) + 0.6, h: (it.h || S.h) + 1.2 }) : it.w ? cantos(it) : it.t === 'texto' ? cantos({ ...it, w: String(it.nome || 'Texto').length * (it.tam || 0.6) * 0.62 * (it.ft || 1), h: (it.tam || 0.6) * 1.4 }) : [[it.x, it.y]]);
-    const m = it.t === 'rua' ? (it.larg || 7) / 2 + (it.calc ?? 2) : it.t === 'central' ? (it.zonas === false ? 1 : 3.2) : it.t === 'texto' || S ? 0.2 : 0.8;
+    const m = it.t === 'rua' ? (it.larg || 7) / 2 + (it.calc ?? 2) : it.t === 'central' ? (it.zonas === true ? 3.2 : 1.2) : it.t === 'texto' || S ? 0.2 : 0.8;
     for (const p of pts) { xs.push(p[0] - m, p[0] + m); ys.push(p[1] - m, p[1] + m); }
   }
   if (!xs.length) return [0, 0, 30, 20];
@@ -257,15 +257,16 @@ function Bobtail() {
     </g>
   );
 }
-const T = ({ x, y, tam: t0 = 0.55, cor = '#111827', peso = 700, rot: rr = 0, ancora = 'middle', children, fundo, maxW }) => { let tam = t0 * useContext(FS); if (maxW) tam = Math.min(tam, Math.max(t0, maxW / (String(children ?? '').length * 0.62 + 0.5))); return (
-  <g transform={`translate(${x} ${y}) rotate(${rr})`}>
+const LABOFF = createContext(null); // deslocamento do nome principal do item (arrastado pelo consultor)
+const T = ({ x, y, tam: t0 = 0.55, cor = '#111827', peso = 700, rot: rr = 0, ancora = 'middle', children, fundo, maxW, principal }) => { const lo = useContext(LABOFF); if (principal && lo) { x += lo[0]; y += lo[1]; } let tam = t0 * useContext(FS); if (maxW) tam = Math.min(tam, Math.max(t0, maxW / (String(children ?? '').length * 0.62 + 0.5))); return (
+  <g transform={`translate(${x} ${y}) rotate(${rr})`} data-lab={principal ? '1' : undefined} style={principal ? { cursor: 'move' } : undefined}>
     {fundo && <text textAnchor={ancora} dominantBaseline="central" fontSize={tam} fontWeight={peso} fontFamily="Arial, Helvetica, sans-serif" stroke={fundo} strokeWidth={tam * 0.35} strokeLinejoin="round">{children}</text>}
     <text textAnchor={ancora} dominantBaseline="central" fontSize={tam} fontWeight={peso} fontFamily="Arial, Helvetica, sans-serif" fill={cor}>{children}</text>
   </g>
 ); };
 function rotLeg(a) { let r = ((a % 360) + 360) % 360; if (r > 90 && r < 270) r -= 180; return r; }
 
-export function Item(props) { const fs = useContext(FS), ft = props.it.ft || 1, med = useContext(MED); const corpo = ft === 1 ? <ItemCorpo {...props} fsI={fs} /> : <FS.Provider value={fs * ft}><ItemCorpo {...props} fsI={fs} /></FS.Provider>; return med ? <>{corpo}<Medida it={props.it} /></> : corpo; }
+export function Item(props) { const fs = useContext(FS), ft = props.it.ft || 1, med = useContext(MED); const c0 = ft === 1 ? <ItemCorpo {...props} fsI={fs} /> : <FS.Provider value={fs * ft}><ItemCorpo {...props} fsI={fs} /></FS.Provider>; const corpo = <LABOFF.Provider value={props.it.lab || null}>{c0}</LABOFF.Provider>; return med ? <>{corpo}<Medida it={props.it} /></> : corpo; }
 // etiqueta com o tamanho do item (comprimento, largura × profundidade, rua e calçada)
 function Medida({ it }) {
   const azul = '#0369a1';
@@ -283,13 +284,13 @@ function ItemCorpo({ it, sel, ruim, fsI }) {
   if (it.t === 'edif' || it.t === 'piso') {
     const p = cantos(it).map((q) => q.join(',')).join(' ');
     const fill = it.t === 'edif' ? it.cor || '#6b7280' : `url(#cq-${it.tex || 'concreto'})`;
-    return <g style={st}><polygon points={p} fill={fill} stroke={it.t === 'edif' ? '#374151' : '#9ca3af'} strokeWidth={0.06} />{it.nome && <T x={it.x} y={it.y} tam={it.tam || Math.min(0.8, Math.max(0.35, Math.min(it.w, it.h) / 6))} cor={it.t === 'edif' ? '#fff' : '#1f2937'} rot={Math.abs(it.w) < Math.abs(it.h) * 0.7 ? rotLeg((it.rot || 0) - 90) : rotLeg(it.rot || 0)} fundo={it.t === 'piso' ? '#ffffffcc' : undefined} maxW={(Math.abs(it.w) < Math.abs(it.h) * 0.7 ? it.h : it.w) * 0.92}>{it.nome}</T>}</g>;
+    return <g style={st}><polygon points={p} fill={fill} stroke={it.t === 'edif' ? '#374151' : '#9ca3af'} strokeWidth={0.06} />{it.nome && <T principal x={it.x} y={it.y} tam={it.tam || Math.min(0.8, Math.max(0.35, Math.min(it.w, it.h) / 6))} cor={it.t === 'edif' ? '#fff' : '#1f2937'} rot={Math.abs(it.w) < Math.abs(it.h) * 0.7 ? rotLeg((it.rot || 0) - 90) : rotLeg(it.rot || 0)} fundo={it.t === 'piso' ? '#ffffffcc' : undefined} maxW={(Math.abs(it.w) < Math.abs(it.h) * 0.7 ? it.h : it.w) * 0.92}>{it.nome}</T>}</g>;
   }
   if (it.t === 'rua') {
     const d = 'M' + it.pts.map((p) => p.join(' ')).join(' L'), L = it.larg || 7, c = it.calc ?? 2;
     const a = Math.atan2(it.pts[1][1] - it.pts[0][1], it.pts[1][0] - it.pts[0][0]) * 180 / Math.PI, m = it.pts[0].map((v, i) => (v + it.pts[1][i]) / 2);
     return <g style={st}>{c > 0 && <path d={d} stroke="#d1d5db" strokeWidth={L + 2 * c} fill="none" strokeLinejoin="round" />}{c > 0 && <path d={d} stroke="#9ca3af" strokeWidth={L + 0.12} fill="none" strokeLinejoin="round" />}<path d={d} stroke="#2f3338" strokeWidth={L} fill="none" strokeLinejoin="round" /><path d={d} stroke="#f8fafc" strokeWidth={0.15} strokeDasharray="1.2 1" fill="none" />
-      <T x={m[0] + Math.sin((a * Math.PI) / 180) * (-L / 4)} y={m[1] - Math.cos((a * Math.PI) / 180) * (-L / 4)} tam={0.9} cor="#fff" rot={rotLeg(a)}>{it.nome || 'RUA'}</T>
+      <T principal x={m[0] + Math.sin((a * Math.PI) / 180) * (-L / 4)} y={m[1] - Math.cos((a * Math.PI) / 180) * (-L / 4)} tam={0.9} cor="#fff" rot={rotLeg(a)}>{it.nome || 'RUA'}</T>
       {c > 0 && <T x={m[0] + Math.sin((a * Math.PI) / 180) * (L / 2 + c / 2)} y={m[1] - Math.cos((a * Math.PI) / 180) * (L / 2 + c / 2)} tam={0.5} cor="#374151" rot={rotLeg(a)}>{it.calcNome || 'CALÇADA'}</T>}</g>;
   }
   if (it.t === 'divisa' || it.t === 'muro' || it.t === 'tubo') {
@@ -298,7 +299,7 @@ function ItemCorpo({ it, sel, ruim, fsI }) {
     if (it.t === 'divisa') {
       const es = it.estilo || 'divisa', W = 0.08 * Math.min(4, Math.max(1, fsI * 1.6 - 0.6)), off = 0.55 + W;
       const rotulo = it.nome ?? (es === 'divisa' ? 'DIVISA PROPRIEDADE' : es === 'cercaEl' ? 'CERCA ELÉTRICA' : es === 'redeEl' ? 'REDE ELÉTRICA' : es === 'alambrado' ? 'CERCA' : '');
-      const lab = rotulo && <T x={m[0] - Math.sin((a * Math.PI) / 180) * off} y={m[1] + Math.cos((a * Math.PI) / 180) * off} tam={0.42} rot={rotLeg(a)} cor={es === 'redeEl' ? '#9a3412' : es === 'cercaEl' ? '#854d0e' : '#111827'} fundo="#fff">{rotulo}</T>;
+      const lab = rotulo && <T principal x={m[0] - Math.sin((a * Math.PI) / 180) * off} y={m[1] + Math.cos((a * Math.PI) / 180) * off} tam={0.42} rot={rotLeg(a)} cor={es === 'redeEl' ? '#9a3412' : es === 'cercaEl' ? '#854d0e' : '#111827'} fundo="#fff">{rotulo}</T>;
       const postes = (passo, el) => { const out = []; it.pts.forEach((b, q) => { if (!q) { out.push(el(it.pts[0], 'p0')); return; } const a0 = it.pts[q - 1], L = Math.hypot(b[0] - a0[0], b[1] - a0[1]), n = Math.max(1, Math.round(L / passo)); for (let r = 1; r <= n; r++) out.push(el([a0[0] + ((b[0] - a0[0]) * r) / n, a0[1] + ((b[1] - a0[1]) * r) / n], q + '_' + r)); }); return out; };
       if (es === 'alambrado') return <g style={st}><path d={d} stroke="#15803d" strokeWidth={W} fill="none" strokeDasharray={`${W * 1.2} ${W * 0.8}`} />{postes(2.5, (p, kk) => <rect key={kk} x={p[0] - W * 1.2} y={p[1] - W * 1.2} width={W * 2.4} height={W * 2.4} fill="#166534" />)}{lab}</g>;
       if (es === 'cercaEl') return <g style={st}><path d={d} stroke="#111827" strokeWidth={W * 0.7} fill="none" /><path d={d} stroke="#facc15" strokeWidth={W * 0.7} fill="none" strokeDasharray={`${W * 2} ${W * 2}`} />{postes(3, (p, kk) => <circle key={kk} cx={p[0]} cy={p[1]} r={W * 1.3} fill="#111827" />)}<g transform={`translate(${m[0]} ${m[1]})`}><circle r={W * 3.2} fill="#facc15" stroke="#111827" strokeWidth={W * 0.4} /><path d={`M${W * 0.4} ${-W * 2.2}L${-W * 1.2} ${W * 0.3}H${0}L${-W * 0.6} ${W * 2.2}L${W * 1.3} ${-W * 0.4}H${W * 0.1}z`} fill="#111827" /></g>{lab}</g>;
@@ -308,7 +309,7 @@ function ItemCorpo({ it, sel, ruim, fsI }) {
     }
     if (it.t === 'muro') {
       const E = (it.esp || 0.3) * Math.min(6, Math.max(1, fsI * 2.2 - 1.2)), segs = it.pts.slice(1).map((b, k) => { const a0 = it.pts[k], L = Math.hypot(b[0] - a0[0], b[1] - a0[1]), an = (Math.atan2(b[1] - a0[1], b[0] - a0[0]) * 180) / Math.PI, tj = []; for (let r = 0; r < 2; r++) for (let x = r ? -E : 0; x < L; x += E * 2) { const x0 = Math.max(0, x), x1 = Math.min(L, x + E * 2); const g = E * 0.07; if (x1 - x0 > g * 2) { const cor = ['#c2410c', '#a8380b', '#d1541c'][(Math.round(x / (E * 2)) + r * 2) % 3]; tj.push(<g key={r + '_' + x.toFixed(3)}><rect x={x0 + g} y={-E / 2 + r * (E / 2) + g} width={x1 - x0 - g * 2} height={E / 2 - g * 2} rx={g * 0.6} fill={cor} /><rect x={x0 + g * 1.6} y={-E / 2 + r * (E / 2) + g * 1.5} width={Math.max(0, x1 - x0 - g * 3.2)} height={E * 0.07} rx={g * 0.4} fill="#fff" opacity={0.22} /></g>); } } return <g key={k} transform={`translate(${a0[0]} ${a0[1]}) rotate(${an})`}><rect x={-E * 0.04} y={-E / 2 - E * 0.06} width={L + E * 0.08} height={E * 1.12} fill="#5b2a12" /><rect x={0} y={-E / 2} width={L} height={E} fill="#f4e9dc" />{tj}</g>; });
-      return <g style={st}>{segs}{it.nome && <T x={m[0] - Math.sin((a * Math.PI) / 180) * 0.5} y={m[1] + Math.cos((a * Math.PI) / 180) * 0.5} tam={0.4} rot={rotLeg(a)} cor="#7c2d12" fundo="#fff">{it.nome}</T>}</g>;
+      return <g style={st}>{segs}{it.nome && <T principal x={m[0] - Math.sin((a * Math.PI) / 180) * 0.5} y={m[1] + Math.cos((a * Math.PI) / 180) * 0.5} tam={0.4} rot={rotLeg(a)} cor="#7c2d12" fundo="#fff">{it.nome}</T>}</g>;
     }
     { // tubo de gás: cano amarelo com contorno, brilho e conexões nas dobras (tracejado se enterrado)
       const F = TUBOS[it.fam || 'multicamada'] || TUBOS.multicamada, liq = it.fam === 'liquida';
@@ -323,7 +324,7 @@ function ItemCorpo({ it, sel, ruim, fsI }) {
         {juntas.map((p, k) => <rect key={k} x={p[0] - W * 0.85} y={p[1] - W * 0.85} width={W * 1.7} height={W * 1.7} rx={W * 0.35} fill={F.con[1]} stroke={F.con[0]} strokeWidth={W * 0.15} />)}
         {[it.pts[0], it.pts[it.pts.length - 1]].map((p, k) => <circle key={'e' + k} cx={p[0]} cy={p[1]} r={W * 0.8} fill={F.con[1]} stroke={F.con[0]} strokeWidth={W * 0.15} />)}
         {liq && it.tomada !== false && (() => { const p0 = it.pts[0], p1 = it.pts[1], an0 = (Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * 180) / Math.PI, kk = Math.max(1, fsI * 0.9); return <g transform={`translate(${p0[0]} ${p0[1]}) rotate(${an0}) scale(${kk})`}><g transform="translate(-0.45 0)"><SimboloDesenho k="tomada" w={0.7} h={0.4} /></g><text x={-0.45} y={-0.38} fontSize={0.2} textAnchor="middle" fontWeight="800" fill="#b91c1c" fontFamily="Arial" transform={Math.abs(an0) > 90 ? 'rotate(180 -0.45 -0.45)' : undefined}>TOMADA</text></g>; })()}
-        {rot2 && <T x={m[0] - Math.sin((a * Math.PI) / 180) * (0.45 + W)} y={m[1] + Math.cos((a * Math.PI) / 180) * (0.45 + W)} tam={0.4} rot={rotLeg(a)} cor={liq ? '#9a3412' : F.cor[0]} fundo="#fff">{rot2}</T>}
+        {rot2 && <T principal x={m[0] - Math.sin((a * Math.PI) / 180) * (0.45 + W)} y={m[1] + Math.cos((a * Math.PI) / 180) * (0.45 + W)} tam={0.4} rot={rotLeg(a)} cor={liq ? '#9a3412' : F.cor[0]} fundo="#fff">{rot2}</T>}
       </g>;
     }
   }
@@ -341,7 +342,7 @@ function ItemCorpo({ it, sel, ruim, fsI }) {
   }
   if (it.t === 'cota') {
     const [a, b] = it.pts, L = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    return <g style={st}><path d={`M${a.join(' ')} L${b.join(' ')}`} stroke="#dc2626" strokeWidth={0.06} markerStart="url(#cq-seta)" markerEnd="url(#cq-seta)" fill="none" /><T x={m[0] - Math.sin((ang * Math.PI) / 180) * 0.35} y={m[1] + Math.cos((ang * Math.PI) / 180) * -0.35} tam={0.42} cor="#b91c1c" rot={rotLeg(ang)} fundo="#fff">{it.nome || `${fmt(L)} m`}</T></g>;
+    return <g style={st}><path d={`M${a.join(' ')} L${b.join(' ')}`} stroke="#dc2626" strokeWidth={0.06} markerStart="url(#cq-seta)" markerEnd="url(#cq-seta)" fill="none" />{(() => { const ar = (ang * Math.PI) / 180, n = [Math.sin(ar), -Math.cos(ar)], sg = it.ref ? ((m[0] + n[0] - it.ref[0]) ** 2 + (m[1] + n[1] - it.ref[1]) ** 2 >= (m[0] - n[0] - it.ref[0]) ** 2 + (m[1] - n[1] - it.ref[1]) ** 2 ? 1 : -1) : 1, of = 0.32 * fsI; return <T principal x={m[0] + n[0] * of * sg} y={m[1] + n[1] * of * sg} tam={0.42} cor="#b91c1c" rot={rotLeg(ang)} fundo="#fff">{it.nome || `${fmt(L)} m`}</T>; })()}</g>;
   }
   if (it.t === 'seta') {
     const [a, b] = it.pts;
@@ -351,8 +352,8 @@ function ItemCorpo({ it, sel, ruim, fsI }) {
   if (it.t === 'central') {
     const a = ((it.rot || 0) * Math.PI) / 180;
     const zona = (r) => { const hw = it.w / 2 + r, hh = it.h / 2 + r; return <rect x={-hw} y={-hh} width={hw * 2} height={hh * 2} rx={r} transform={`translate(${it.x} ${it.y}) rotate(${it.rot || 0})`} fill="none" stroke={r > 2 ? '#ef4444' : '#f59e0b'} strokeWidth={0.05} strokeDasharray="0.3 0.2" />; };
-    return <g style={st}>{it.zonas !== false && <>{zona(3)}{zona(1.5)}</>}<g transform={`translate(${it.x} ${it.y}) rotate(${it.rot || 0})`}><CentralPlanta it={it} /></g>
-      <T x={it.x - Math.sin(a) * (it.h / 2 + 0.55)} y={it.y + Math.cos(a) * (it.h / 2 + 0.55)} tam={0.45} cor="#1e3a8a" fundo="#fff">{it.nome || 'Central de GLP'}</T></g>;
+    return <g style={st}>{it.zonas === true && <>{zona(3)}{zona(1.5)}</>}<g transform={`translate(${it.x} ${it.y}) rotate(${it.rot || 0})`}><CentralPlanta it={it} /></g>
+      <T principal x={it.x - Math.sin(a) * (it.h / 2 + 0.55)} y={it.y + Math.cos(a) * (it.h / 2 + 0.55)} tam={0.45} cor="#1e3a8a" fundo="#fff">{it.nome || 'Central de GLP'}</T></g>;
   }
   if (it.t === 'simb') {
     const S = SIMBOLOS[it.k] || { w: 1, h: 1 }, w = it.w || S.w, h = it.h || S.h;
@@ -360,7 +361,7 @@ function ItemCorpo({ it, sel, ruim, fsI }) {
     const tr = `translate(${it.x} ${it.y}) rotate(${it.rot || 0}) scale(${k})`;
     const nome = it.nome ?? (['norte', 'bobtail', 'caixa_agua', 'arvore', 'guarita'].includes(it.k) ? '' : S.nome);
     const hv = Math.max(h, w * (it.k === 'porta' ? 1 : 0.3)) * k;
-    return <g style={st}><g transform={tr}><SimboloDesenho k={it.k} w={w} h={h} /></g>{ruim && <circle cx={it.x} cy={it.y} r={(Math.max(w, h) * k) / 2 + 0.3} fill="none" stroke="#dc2626" strokeWidth={0.08} />}{nome && <T x={it.x} y={it.y + hv / 2 + 0.38} tam={0.32} cor={ruim ? '#b91c1c' : '#1f2937'} fundo="#fff">{nome}</T>}</g>;
+    return <g style={st}><g transform={tr}><SimboloDesenho k={it.k} w={w} h={h} /></g>{ruim && <circle cx={it.x} cy={it.y} r={(Math.max(w, h) * k) / 2 + 0.3} fill="none" stroke="#dc2626" strokeWidth={0.08} />}{nome && <T principal x={it.x} y={it.y + hv / 2 + 0.38} tam={0.32} cor={ruim ? '#b91c1c' : '#1f2937'} fundo="#fff">{nome}</T>}</g>;
   }
   return null;
 }
@@ -373,7 +374,7 @@ function Toque({ it }) {
 }
 export function Itens({ itens: itens0, sel, ruins = new Set() }) {
   const itens = resolverCotas(itens0);
-  return [...itens].sort((a, b) => (ORDEM[a.t] ?? 5) - (ORDEM[b.t] ?? 5)).map((it) => <g key={it.id} data-id={it.id}><Item it={it} sel={sel === it.id} ruim={ruins.has(it.id)} /><Toque it={it} /></g>);
+  return [...itens].sort((a, b) => (ORDEM[a.t] ?? 5) - (ORDEM[b.t] ?? 5)).map((it) => <g key={it.id} data-id={it.id}><Toque it={it} /><Item it={it} sel={sel === it.id} ruim={ruins.has(it.id)} /></g>);
 }
 
 // item vindo da IA (foto do rascunho) → item do croqui
@@ -482,7 +483,8 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   const [texPiso, setTexPiso] = useState('grama');
   const [estDiv, setEstDiv] = useState('divisa');
   const [famTubo, setFamTubo] = useState('multicamada');
-  const [cfgCentral, setCfgCentral] = useState(false);
+  const [cfgCentral, setCfgCentral] = useState(false); // configurar a central antes de inserir
+  const [kitNovo, setKitNovo] = useState(null);
   const [pergunta, setPergunta] = useState(null); // { id, tipo: 'obj'|'central', n } — cotar automático?
   const [editTxt, setEditTxt] = useState(null); // { id } edição do texto do item selecionado
   const [sel, setSel] = useState(null);
@@ -552,6 +554,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
       const h = e.target.closest?.('[data-h]');
       if (h && it) { arr.current = { k: 'alca', h: h.getAttribute('data-h'), it0: it }; salvar((c) => c); return; }
       const g = e.target.closest?.('[data-id]'); const id = g?.getAttribute('data-id');
+      if (id && id === sel && e.target.closest?.('[data-lab]')) { const i0 = itens.find((i) => i.id === id); if (i0 && !i0.auto) { arr.current = { k: 'lab', p0: p, it0: i0, hist: false }; return; } }
       if (id) { const i0 = itens.find((i) => i.id === id); setSel(id); arr.current = i0?.auto ? null : { k: 'mover', p0: p, it0: i0, hist: false }; return; }
       setSel(null); arr.current = { k: 'pan', c0: [e.clientX, e.clientY], vb0: V }; return;
     }
@@ -560,7 +563,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
     if (['rua', 'divisa', 'muro', 'tubo', 'mang', 'cota', 'seta'].includes(ferr)) { setRasc({ t: ferr, a: q, b: q }); arr.current = { k: 'rasc' }; return; }
     if (ferr === 'texto') { const id = uid(); setItens((l) => [...l, { id, t: 'texto', x: q[0], y: q[1], nome: '', tam: 0.6 }]); setSel(id); setFerr('sel'); setEditTxt({ id, novo: true }); return; }
     if (ferr === 'bobtail' || ferr === 'simb') { const k2 = ferr === 'bobtail' ? 'bobtail' : simb; colocar({ id: uid(), t: 'simb', k: k2, x: q[0], y: q[1], rot: 0 }); return; }
-    if (ferr === 'central') { const c = centralPadrao || { w: 1.5, h: 1.25, nome: '1×B190', tanque: 'B190', qtd: 1, kit: { tanque: 'B190', qtd: 1 } }; colocar({ id: uid(), t: 'central', x: q[0], y: q[1], rot: 0, ...c, doModelo: !!centralPadrao }); }
+    if (ferr === 'central') { const kit = kitNovo || centralPadrao?.kit || { tanque: 'B190', qtd: 1 }, d = cqDaCentral(kit) || { w: 1.5, h: 1.25 }, igual = !!centralPadrao?.kit && JSON.stringify(kit) === JSON.stringify(centralPadrao.kit), c = { ...d, kit, tanque: kit.tanque, qtd: kit.qtd, nome: igual ? centralPadrao.nome : nomeKit(kit) }; colocar({ id: uid(), t: 'central', x: q[0], y: q[1], rot: 0, ...c, doModelo: igual }); }
   };
   const move = (e) => {
     if (ptrs.current.has(e.pointerId)) ptrs.current.set(e.pointerId, [e.clientX, e.clientY]);
@@ -569,6 +572,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
     if (a.k === 'pan') { const r = svg.current.getBoundingClientRect(), s = a.vb0[2] / r.width; setVb([a.vb0[0] - (e.clientX - a.c0[0]) * s, a.vb0[1] - (e.clientY - a.c0[1]) * s, a.vb0[2]]); return; }
     const p = pt(e);
     if (a.k === 'rasc') { setRasc((r) => r && { ...r, b: ['edif', 'piso'].includes(r.t) ? snap(p) : orto(r.a, p) }); return; }
+    if (a.k === 'lab') { const dx = Math.round((p[0] - a.p0[0]) * 20) / 20, dy = Math.round((p[1] - a.p0[1]) * 20) / 20; if (!dx && !dy) return; if (!a.hist) { setHist((h) => [...h.slice(-40), croqui]); a.hist = true; } const l0 = a.it0.lab || [0, 0]; setItens((l) => l.map((i) => (i.id === a.it0.id ? { ...i, lab: [r1(l0[0] + dx), r1(l0[1] + dy)] } : i)), true); return; }
     if (a.k === 'mover') {
       const dx = Math.round((p[0] - a.p0[0]) * 10) / 10, dy = Math.round((p[1] - a.p0[1]) * 10) / 10; if (!dx && !dy) return;
       if (!a.hist) { setHist((h) => [...h.slice(-40), croqui]); a.hist = true; }
@@ -642,16 +646,22 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   const rascItem = rasc && (['edif', 'piso'].includes(rasc.t) ? { id: 'r', t: rasc.t, x: (rasc.a[0] + rasc.b[0]) / 2, y: (rasc.a[1] + rasc.b[1]) / 2, w: Math.abs(rasc.b[0] - rasc.a[0]) || 0.1, h: Math.abs(rasc.b[1] - rasc.a[1]) || 0.1, tex: texPiso, nome: `${fmt(Math.abs(rasc.b[0] - rasc.a[0]), 1)} × ${fmt(Math.abs(rasc.b[1] - rasc.a[1]), 1)} m` } : { id: 'r', t: rasc.t === 'seta' || rasc.t === 'mang' ? rasc.t : rasc.t === 'cota' ? 'cota' : rasc.t, pts: [rasc.a, rasc.b], larg: 7, calc: 2 });
   const comp = rasc && !['edif', 'piso'].includes(rasc.t) ? Math.hypot(rasc.b[0] - rasc.a[0], rasc.b[1] - rasc.a[1]) : null;
   const f = croqui.fundo;
-  const dica = calib ? (calib.a ? (calib.b ? 'Digite a medida real entre os dois pontos.' : 'Toque no 2º ponto da medida conhecida.') : 'Toque no 1º ponto de uma medida que você conhece no fundo (ex.: largura do lote).') : ferr === 'sel' ? (sel ? 'Arraste para mover. Bolinhas azuis: esticar / dobrar.' : 'Toque num item para editar. Arraste o vazio para andar; dois dedos dão zoom.') : ['edif', 'piso'].includes(ferr) ? 'Arraste de um canto ao outro.' : ['rua', 'divisa', 'muro', 'tubo', 'mang', 'cota', 'seta'].includes(ferr) ? 'Arraste do começo ao fim (trava em 15°).' : 'Toque onde quer colocar.';
+  const dica = calib ? (calib.a ? (calib.b ? 'Digite a medida real entre os dois pontos.' : 'Toque no 2º ponto da medida conhecida.') : 'Toque no 1º ponto de uma medida que você conhece no fundo (ex.: largura do lote).') : ferr === 'sel' ? (sel ? 'Arraste para mover. Arraste o nome para mudar ele de lugar. Bolinha verde: girar.' : 'Toque num item para editar. Arraste o vazio para andar; dois dedos dão zoom.') : ['edif', 'piso'].includes(ferr) ? 'Arraste de um canto ao outro.' : ['rua', 'divisa', 'muro', 'tubo', 'mang', 'cota', 'seta'].includes(ferr) ? 'Arraste do começo ao fim (trava em 15°).' : 'Toque onde quer colocar.';
 
   return (
     <div className={`cqed${cheia ? ' cheia' : ''}`}>
       {cheia && <div className="cq-cheia-top"><b>🗺️ Croqui</b><span className="muted small">{dica}</span><button className="primary" onClick={() => { setCheia(false); setTimeout(enquadrar, 60); }}>✓ Sair</button></div>}
-      <div className="cq-ferr">{FERR.map(([k, nm]) => <button key={k} title={nm} aria-label={nm} className={ferr === k ? 'on' : ''} onClick={() => { setFerr(k); setSel(null); setEditTxt(null); setCalib(null); setMenu(false); setPainel(k === 'simb' ? 'simb' : painel === 'simb' ? null : painel); }}><Ic n={k} s={24} /></button>)}
+      <div className="cq-ferr">{FERR.map(([k, nm]) => <button key={k} title={nm} aria-label={nm} className={ferr === k ? 'on' : ''} onClick={() => { if (k === 'central') { setKitNovo((kk) => kk || centralPadrao?.kit || { tanque: 'B190', qtd: 1 }); setCfgCentral(true); setMenu(false); return; } setFerr(k); setSel(null); setEditTxt(null); setCalib(null); setMenu(false); setPainel(k === 'simb' ? 'simb' : painel === 'simb' ? null : painel); }}><Ic n={k} s={24} /></button>)}
         <span className="cq-ferr-sep" />
         {aoAbrirFolha && <button title={rotuloFolha} aria-label="Folha" className="cq-ferr-folha" onClick={aoAbrirFolha}><svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 2h9l5 5v15H6z" fill="#fff" stroke="#0f2a4a" strokeWidth="1.6" strokeLinejoin="round" /><path d="M15 2v5h5" fill="none" stroke="#0f2a4a" strokeWidth="1.6" /><path d="M9 12h8M9 15h8M9 18h5" stroke="#e30613" strokeWidth="1.6" /></svg></button>}
         <button title="Mais opções: cliente, medidas, modelos, fundo, observações" aria-label="Mais" className={'cq-ferr-mais' + (menu ? ' on' : '')} onClick={() => { setMenu(!menu); setPainel(painel === 'simb' ? null : painel); }}><svg viewBox="0 0 24 24" width="24" height="24"><circle cx="5" cy="12" r="2.2" fill="currentColor" /><circle cx="12" cy="12" r="2.2" fill="currentColor" /><circle cx="19" cy="12" r="2.2" fill="currentColor" /></svg></button>
       </div>
+      {cfgCentral && <div className="modal-bg" style={{ position: 'fixed', zIndex: 90 }} onClick={() => setCfgCentral(false)}><div className="modal" style={{ maxHeight: '88vh', overflowY: 'auto', maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-title">Configurar a central <button className="link-btn" onClick={() => setCfgCentral(false)}>✕</button></div>
+        <p className="muted small" style={{ margin: '0 0 8px' }}>Escolha o recipiente, a quantidade e os equipamentos. Depois toque no croqui onde a central vai ficar.</p>
+        <EscolhaCentral c={kitNovo || { tanque: 'B190', qtd: 1 }} set={(pp) => setKitNovo((kk) => ({ ...(kk || { tanque: 'B190', qtd: 1 }), ...pp }))} opcaoPecas={false} />
+        <div className="modal-actions"><button onClick={() => setCfgCentral(false)}>Cancelar</button><button className="primary" onClick={() => { setCfgCentral(false); setFerr('central'); setSel(null); }}>✓ Inserir no croqui ({nomeKit(kitNovo || { tanque: 'B190', qtd: 1 })})</button></div>
+      </div></div>}
       {(() => { const nm = FERR.find(([k]) => k === ferr)?.[1]; return ferr !== 'sel' && <div className="cq-ferr-nome">{nm}</div>; })()}
       {ferr === 'piso' && <div className="cq-sub"><span>Tipo do piso:</span>{Object.entries(TEXTURAS).map(([k, t]) => <button key={k} className={texPiso === k ? 'on' : ''} onClick={() => setTexPiso(k)}><svg width="22" height="22" viewBox="0 0 1.2 1.2"><Defs /><rect width="1.2" height="1.2" rx="0.15" fill={`url(#cq-${k})`} /></svg>{t}</button>)}</div>}
       {painel === 'simb' && <div className="cq-simb">{Object.entries(GRUPOS_SIMB).map(([g, gn]) => <div key={g} className="cq-simb-g"><span>{gn}</span><div>{Object.entries(SIMBOLOS).filter(([k, x]) => x.g === g && k !== 'bobtail').map(([k, x]) => <button key={k} className={simb === k ? 'on' : ''} onClick={() => { setSimb(k); setFerr('simb'); setPainel(null); }}><svg viewBox="-0.6 -0.6 1.2 1.2" width="30" height="30"><Defs /><g transform={`scale(${0.9 / Math.max(x.w, x.h, 0.5)})`}><SimboloDesenho k={k} w={x.w} h={x.h} /></g></svg><small>{x.nome}{x.req ? ` · ${String(TIPOS_OBJ[x.req].req).replace('.', ',')} m` : ''}</small></button>)}</div></div>)}</div>}
@@ -725,12 +735,14 @@ function EditaTexto({ it, novo, fechar }) {
   const [nome, setNome] = useState(it.nome ?? padrao);
   const [calc, setCalc] = useState(it.calcNome ?? 'CALÇADA');
   const [tam, setTam] = useState(it.tam || 0.6);
-  const ok = () => fechar({ nome: nome.trim(), ...(it.t === 'rua' ? { calcNome: calc.trim() } : {}), ...(it.t === 'texto' ? { tam } : {}) });
+  const [ft, setFt] = useState(it.ft || 1);
+  const ok = () => fechar({ nome: nome.trim(), ...(it.t === 'rua' ? { calcNome: calc.trim() } : {}), ...(it.t === 'texto' ? { tam } : { ft }) });
   const rot = it.t === 'texto' ? 'Escreva o texto' : it.t === 'cota' ? 'Texto da cota (vazio = medida automática)' : it.t === 'seta' ? 'Texto na ponta da seta' : `Nome ${it.t === 'rua' ? 'da rua' : it.t === 'piso' ? 'do piso (ex.: GRAMADO)' : it.t === 'edif' ? 'da edificação' : 'do item'}`;
   return (
     <div className="cq-edtxt" onPointerDown={(e) => e.stopPropagation()}>
       <label>{rot}<input autoFocus value={nome} placeholder={it.t === 'texto' ? 'ex.: ENTRADA, ÁREA DE MANOBRA…' : ''} onChange={(e) => setNome(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') ok(); if (e.key === 'Escape') fechar(null); }} /></label>
       {it.t === 'rua' && <label>Texto da calçada<input value={calc} onChange={(e) => setCalc(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ok()} /></label>}
+      {it.t !== 'texto' && <div className="cq-chips"><span className="muted small">Tamanho do texto:</span>{[[0.7, 'P'], [1, 'M'], [1.5, 'G'], [2.2, 'GG']].map(([f, r]) => <button key={f} className={ft === f ? 'on' : ''} onClick={() => setFt(f)}>{r}</button>)}</div>}
       {it.t === 'texto' && <div className="cq-chips"><span className="muted small">Tamanho:</span>{[[0.4, 'P'], [0.6, 'M'], [0.9, 'G'], [1.3, 'GG']].map(([t, r]) => <button key={t} className={tam === t ? 'on' : ''} onClick={() => setTam(t)}>{r}</button>)}</div>}
       <div className="row-btns"><button onClick={() => fechar(null)}>Cancelar</button><button className="primary" onClick={ok}>✓ OK</button></div>
       {novo && <p className="muted small" style={{ margin: 0 }}>Depois é só arrastar o texto para o lugar.</p>}
@@ -764,11 +776,12 @@ function PainelItem({ it, mudar, apagar, duplicar, conflito }) {
       {it.t === 'central' && <button className="primary" onClick={() => setCfg(true)}>⚙ Configurar central (vertical/horizontal, vaporizador, filtro, bloqueador…)</button>}
       {cfg && <div className="modal-bg" style={{ position: 'fixed', zIndex: 90 }} onClick={() => setCfg(false)}><div className="modal" style={{ maxHeight: '86vh', overflowY: 'auto', maxWidth: 560 }} onClick={(e) => e.stopPropagation()}><div className="modal-title">Central de GLP <button className="link-btn" onClick={() => setCfg(false)}>✕</button></div><EscolhaCentral c={it.kit || { tanque: it.tanque || 'B190', qtd: it.qtd || 1 }} set={(pp) => { const kit = { ...(it.kit || { tanque: it.tanque || 'B190', qtd: it.qtd || 1 }), ...pp }; const d = cqDaCentral(kit); mudar({ kit, tanque: kit.tanque, qtd: kit.qtd, ...(d || {}), nome: nomeKit(kit), doModelo: false }); }} opcaoPecas={false} /><div className="modal-actions"><button className="primary" onClick={() => setCfg(false)}>✓ Pronto</button></div></div></div>}
       {it.t === 'central' && <p className="muted small" style={{ margin: 0 }}>{it.doModelo ? 'Segue o modelo escolhido na avaliação/projeto.' : 'Modelo escolhido aqui no croqui.'}</p>}
-      {it.t === 'central' && <label className="check"><input type="checkbox" checked={it.zonas !== false} onChange={(e) => mudar({ zonas: e.target.checked })} /> Mostrar zonas de 1,5 m e 3 m</label>}
+      {it.t === 'central' && <label className="check"><input type="checkbox" checked={it.zonas === true} onChange={(e) => mudar({ zonas: e.target.checked })} /> Mostrar zonas de 1,5 m e 3 m</label>}
       {conflito.length > 0 && <div className="mp-te">⚠ A {fmt(conflito[0].d, 1)} m da central: o mínimo é {fmt(conflito[0].req, 1)} m.</div>}
       <div className="row-btns">
         {(it.w || it.t === 'texto' || it.t === 'simb') && <><button onClick={() => mudar({ rot: ((it.rot || 0) - 15 + 360) % 360 })}>↺ 15°</button><button onClick={() => mudar({ rot: ((it.rot || 0) + 90) % 360 })}>⟳ 90°</button></>}
         {it.pts && it.t !== 'cota' && it.t !== 'seta' && <button onClick={() => { const p = it.pts, n = p.length; mudar({ pts: [...p.slice(0, n - 1), [r1((p[n - 2][0] + p[n - 1][0]) / 2), r1((p[n - 2][1] + p[n - 1][1]) / 2)], p[n - 1]] }); }}>＋ dobra</button>}
+        {it.lab && <button onClick={() => mudar({ lab: undefined })}>↺ Nome no lugar</button>}
         <button onClick={duplicar}>⧉ Duplicar</button><button className="perigo" onClick={apagar}>🗑 Apagar</button>
       </div>
     </div>
