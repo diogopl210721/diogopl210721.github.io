@@ -165,7 +165,7 @@ function Bobtail() {
     </g>
   );
 }
-const T = ({ x, y, tam: t0 = 0.55, cor = '#111827', peso = 700, rot: rr = 0, ancora = 'middle', children, fundo }) => { const tam = t0 * useContext(FS); return (
+const T = ({ x, y, tam: t0 = 0.55, cor = '#111827', peso = 700, rot: rr = 0, ancora = 'middle', children, fundo, maxW }) => { let tam = t0 * useContext(FS); if (maxW) tam = Math.min(tam, Math.max(t0, maxW / (String(children ?? '').length * 0.62 + 0.5))); return (
   <g transform={`translate(${x} ${y}) rotate(${rr})`}>
     {fundo && <text textAnchor={ancora} dominantBaseline="central" fontSize={tam} fontWeight={peso} fontFamily="Arial, Helvetica, sans-serif" stroke={fundo} strokeWidth={tam * 0.35} strokeLinejoin="round">{children}</text>}
     <text textAnchor={ancora} dominantBaseline="central" fontSize={tam} fontWeight={peso} fontFamily="Arial, Helvetica, sans-serif" fill={cor}>{children}</text>
@@ -179,7 +179,7 @@ export function Item({ it, sel, ruim }) {
   if (it.t === 'edif' || it.t === 'piso') {
     const p = cantos(it).map((q) => q.join(',')).join(' ');
     const fill = it.t === 'edif' ? it.cor || '#6b7280' : `url(#cq-${it.tex || 'concreto'})`;
-    return <g style={st}><polygon points={p} fill={fill} stroke={it.t === 'edif' ? '#374151' : '#9ca3af'} strokeWidth={0.06} />{it.nome && <T x={it.x} y={it.y} tam={it.tam || Math.min(0.8, Math.max(0.35, Math.min(it.w, it.h) / 6))} cor={it.t === 'edif' ? '#fff' : '#1f2937'} rot={Math.abs(it.w) < Math.abs(it.h) * 0.7 ? rotLeg((it.rot || 0) - 90) : rotLeg(it.rot || 0)} fundo={it.t === 'piso' ? '#ffffffcc' : undefined}>{it.nome}</T>}</g>;
+    return <g style={st}><polygon points={p} fill={fill} stroke={it.t === 'edif' ? '#374151' : '#9ca3af'} strokeWidth={0.06} />{it.nome && <T x={it.x} y={it.y} tam={it.tam || Math.min(0.8, Math.max(0.35, Math.min(it.w, it.h) / 6))} cor={it.t === 'edif' ? '#fff' : '#1f2937'} rot={Math.abs(it.w) < Math.abs(it.h) * 0.7 ? rotLeg((it.rot || 0) - 90) : rotLeg(it.rot || 0)} fundo={it.t === 'piso' ? '#ffffffcc' : undefined} maxW={(Math.abs(it.w) < Math.abs(it.h) * 0.7 ? it.h : it.w) * 0.92}>{it.nome}</T>}</g>;
   }
   if (it.t === 'rua') {
     const d = 'M' + it.pts.map((p) => p.join(' ')).join(' L'), L = it.larg || 7, c = it.calc ?? 2;
@@ -380,6 +380,12 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   const [ia, setIa] = useState({});
   const [calib, setCalib] = useState(null); // calibração do fundo: { a?, b? }
   const painelRef = useRef(null), ultToque = useRef({});
+  const [cheia, setCheia] = useState(false); // tela cheia (celular)
+  const [mais, setMais] = useState(false); // painel de opções do item na tela cheia
+  const [, setTam] = useState(0);
+  useEffect(() => { const el = wrap.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => setTam((n) => n + 1)); ro.observe(el); return () => ro.disconnect(); }, []);
+  useEffect(() => { if (!sel) setMais(false); }, [sel]);
+  useEffect(() => { document.body.classList.toggle('cq-cheia-on', cheia); return () => document.body.classList.remove('cq-cheia-on'); }, [cheia]);
   const svg = useRef(null), ptrs = useRef(new Map()), arr = useRef(null), wrap = useRef(null);
   const ruins = useMemo(() => new Set(conflitos(itens).map((c) => c.id)), [itens]);
   const cf = useMemo(() => conflitos(itens), [itens]);
@@ -500,7 +506,8 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   const dica = calib ? (calib.a ? (calib.b ? 'Digite a medida real entre os dois pontos.' : 'Toque no 2º ponto da medida conhecida.') : 'Toque no 1º ponto de uma medida que você conhece no fundo (ex.: largura do lote).') : ferr === 'sel' ? (sel ? 'Arraste para mover. Bolinhas azuis: esticar / dobrar.' : 'Toque num item para editar. Arraste o vazio para andar; dois dedos dão zoom.') : ['edif', 'piso'].includes(ferr) ? 'Arraste de um canto ao outro.' : ['rua', 'divisa', 'muro', 'tubo', 'mang', 'cota', 'seta'].includes(ferr) ? 'Arraste do começo ao fim (trava em 15°).' : 'Toque onde quer colocar.';
 
   return (
-    <div className="cqed">
+    <div className={`cqed${cheia ? ' cheia' : ''}`}>
+      {cheia && <div className="cq-cheia-top"><b>🗺️ Croqui</b><span className="muted small">{dica}</span><button className="primary" onClick={() => { setCheia(false); setTimeout(enquadrar, 60); }}>✓ Sair</button></div>}
       <div className="cq-ferr">{FERR.map(([k, nm]) => <button key={k} className={ferr === k ? 'on' : ''} onClick={() => { setFerr(k); setSel(null); setEditTxt(null); setCalib(null); setPainel(k === 'simb' ? 'simb' : painel === 'simb' ? null : painel); }}><Ic n={k} s={26} /><span>{nm}</span></button>)}</div>
       {ferr === 'piso' && <div className="cq-sub"><span>Tipo do piso:</span>{Object.entries(TEXTURAS).map(([k, t]) => <button key={k} className={texPiso === k ? 'on' : ''} onClick={() => setTexPiso(k)}><svg width="22" height="22" viewBox="0 0 1.2 1.2"><Defs /><rect width="1.2" height="1.2" rx="0.15" fill={`url(#cq-${k})`} /></svg>{t}</button>)}</div>}
       {painel === 'simb' && <div className="cq-simb">{Object.entries(SIMBOLOS).filter(([k]) => k !== 'bobtail').map(([k, s]) => <button key={k} className={simb === k ? 'on' : ''} onClick={() => { setSimb(k); setFerr('simb'); setPainel(null); }}>{s.nome}{s.req ? ` (${TIPOS_OBJ[s.req].req} m)` : ''}</button>)}</div>}
@@ -516,20 +523,20 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
           {alcas}
           {calib?.a && <circle cx={calib.a[0]} cy={calib.a[1]} r={hs} fill="#7c3aed" />}{calib?.b && <><circle cx={calib.b[0]} cy={calib.b[1]} r={hs} fill="#7c3aed" /><line x1={calib.a[0]} y1={calib.a[1]} x2={calib.b[0]} y2={calib.b[1]} stroke="#7c3aed" strokeWidth={hs / 2} /></>}
         </svg>
-        <div className="cq-zoom"><button onClick={() => setVb([V[0] + V[2] * 0.1, V[1] + V[2] * asp * 0.1, V[2] * 0.8])}>＋</button><button onClick={() => setVb([V[0] - V[2] * 0.125, V[1] - V[2] * asp * 0.125, V[2] * 1.25])}>−</button><button title="Ver tudo" onClick={enquadrar}>⤢</button><button title="Desfazer" disabled={!hist.length} onClick={desfazer}>↶</button></div>
-        {!editTxt && <div className="cq-dica">{dica}</div>}
+        <div className="cq-zoom"><button onClick={() => setVb([V[0] + V[2] * 0.1, V[1] + V[2] * asp * 0.1, V[2] * 0.8])}>＋</button><button onClick={() => setVb([V[0] - V[2] * 0.125, V[1] - V[2] * asp * 0.125, V[2] * 1.25])}>−</button><button title="Ver tudo" onClick={enquadrar}>⤢</button><button title="Desfazer" disabled={!hist.length} onClick={desfazer}>↶</button>{!cheia && <button className="cq-btn-cheia" title="Tela cheia" onClick={() => { setCheia(true); setTimeout(enquadrar, 180); }}>⛶</button>}</div>
+        {!editTxt && !cheia && <div className="cq-dica">{dica}</div>}
         {it && !calib && !editTxt && ferr === 'sel' && <div className="cq-selbar">
           <b>{nomeTipo(it)}</b>
           {temTexto(it) && <button onClick={() => setEditTxt({ id: it.id })}>✏️ Texto</button>}
           {(it.w || it.t === 'texto') && <button onClick={() => mudar({ rot: ((it.rot || 0) + 90) % 360 })} title="Girar 90°">⟳</button>}
           <button onClick={() => { const id = uid(); setItens((l) => [...l, { ...it, id, ...(it.pts ? { pts: it.pts.map((p) => [p[0] + 1, p[1] + 1]) } : { x: it.x + 1, y: it.y + 1 }) }]); setSel(id); }} title="Duplicar">⧉</button>
           <button className="perigo" onClick={() => { setItens((l) => l.filter((i) => i.id !== sel)); setSel(null); }} title="Apagar">🗑</button>
-          <button onClick={() => painelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })} title="Mais opções">⚙</button>
+          <button onClick={() => (cheia ? setMais((v) => !v) : painelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))} title="Mais opções">⚙</button>
         </div>}
         {editTxt && itens.find((i) => i.id === editTxt.id) && <EditaTexto it={itens.find((i) => i.id === editTxt.id)} novo={editTxt.novo} fechar={(vals) => { const alvo = itens.find((i) => i.id === editTxt.id); setEditTxt(null); if (!vals) { if (editTxt.novo && !alvo.nome) setItens((l) => l.filter((i) => i.id !== alvo.id), true); return; } if (alvo.t === 'texto' && !vals.nome) { setItens((l) => l.filter((i) => i.id !== alvo.id)); setSel(null); return; } setItens((l) => l.map((i) => (i.id === alvo.id ? { ...i, ...vals } : i))); }} />}
       </div>
       {calib?.b && <div className="cq-prop"><label>Medida real entre os dois pontos (m)<input inputMode="decimal" autoFocus onKeyDown={(e) => { if (e.key === 'Enter') aplicarCalib(num(e.target.value)); }} onBlur={(e) => num(e.target.value) > 0 && aplicarCalib(num(e.target.value))} placeholder="ex.: 12" /></label><button onClick={() => setCalib(null)}>Cancelar</button></div>}
-      {it && !calib && <div ref={painelRef}><PainelItem it={it} mudar={mudar} apagar={() => { setItens((l) => l.filter((i) => i.id !== sel)); setSel(null); }} duplicar={() => { const id = uid(); setItens((l) => [...l, { ...it, id, ...(it.pts ? { pts: it.pts.map((p) => [p[0] + 1, p[1] + 1]) } : { x: it.x + 1, y: it.y + 1 }) }]); setSel(id); }} conflito={cf.filter((c) => c.id === it.id)} /></div>}
+      {it && !calib && (!cheia || mais) && <div ref={painelRef} className={cheia ? 'cq-sheet' : ''}>{cheia && <button className="cq-sheet-x" onClick={() => setMais(false)}>✕ Fechar</button>}<PainelItem it={it} mudar={mudar} apagar={() => { setItens((l) => l.filter((i) => i.id !== sel)); setSel(null); }} duplicar={() => { const id = uid(); setItens((l) => [...l, { ...it, id, ...(it.pts ? { pts: it.pts.map((p) => [p[0] + 1, p[1] + 1]) } : { x: it.x + 1, y: it.y + 1 }) }]); setSel(id); }} conflito={cf.filter((c) => c.id === it.id)} /></div>}
       {cf.length > 0 && !it && <div className="cq-alerta">⚠ Afastamento: {cf.map((c) => `${c.nome} a ${fmt(c.d, 1)} m da central (mín. ${fmt(c.req, 1)} m)`).join(' · ')}</div>}
       <div className="cq-acoes">
         <button onClick={() => setPainel(painel === 'modelos' ? null : 'modelos')}>📋 Modelos</button>
