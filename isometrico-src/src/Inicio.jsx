@@ -87,7 +87,6 @@ export default function Inicio({ nome, lista, carregar, abrir, duplicar, excluir
     tanques: itens.reduce((a, p) => a + p.r.centrais, 0),
   };
   const hora = new Date().getHours(), saud = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
-  const temAtual = Object.keys(atual?.model?.nodes || {}).length > 0 || (atual?.dados?.croqui?.itens || []).length > 0;
   return (
     <div className="inicio">
       <section className="ini-top">
@@ -95,7 +94,6 @@ export default function Inicio({ nome, lista, carregar, abrir, duplicar, excluir
           <h1>{saud}{nome ? `, ${nome.split(' ')[0]}` : ''}!</h1>
           <p>💬 {frase}</p>
         </div>
-        {temAtual && <button className="ini-cont" onClick={continuar}><span className="ini-cont-ic"><Ic n="voltar" s={22} /></span><span className="ini-cont-tx"><small>Continuar de onde parou</small><b>{atual.dados?.cliente || 'Rascunho sem nome'}</b></span><span className="ini-seta">›</span></button>}
       </section>
 
       <section className="ini-acoes">

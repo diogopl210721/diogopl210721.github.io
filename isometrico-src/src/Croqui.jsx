@@ -193,7 +193,7 @@ export function Item({ it, sel, ruim }) {
     const d = 'M' + it.pts.map((p) => p.join(' ')).join(' L'), a = Math.atan2(pB[1] - pA[1], pB[0] - pA[0]) * 180 / Math.PI, m = pA.map((v, i) => (v + pB[i]) / 2);
     if (it.t === 'divisa') return <g style={st}><path d={d} stroke="#111827" strokeWidth={0.12} fill="none" /><path d={d} stroke="#fff" strokeWidth={0.04} fill="none" /><T x={m[0] - Math.sin((a * Math.PI) / 180) * 0.6} y={m[1] + Math.cos((a * Math.PI) / 180) * 0.6} tam={0.45} rot={rotLeg(a)}>{it.nome || 'DIVISA PROPRIEDADE'}</T></g>;
     if (it.t === 'muro') {
-      const E = (it.esp || 0.3) * Math.min(6, Math.max(1, fsI * 2.2 - 1.2)), segs = it.pts.slice(1).map((b, k) => { const a0 = it.pts[k], L = Math.hypot(b[0] - a0[0], b[1] - a0[1]), an = (Math.atan2(b[1] - a0[1], b[0] - a0[0]) * 180) / Math.PI, tj = []; for (let r = 0; r < 2; r++) for (let x = r ? -E : 0; x < L; x += E * 2) { const x0 = Math.max(0, x), x1 = Math.min(L, x + E * 2); const g = E * 0.07; if (x1 - x0 > g * 2) { const cor = ['#c2410c', '#a8380b', '#d1541c'][(Math.round(x / (E * 2)) + r * 2) % 3]; tj.push(<g key={r + '_' + x.toFixed(3)}><rect x={x0 + g} y={-E / 2 + r * (E / 2) + g} width={x1 - x0 - g * 2} height={E / 2 - g * 2} rx={g * 0.6} fill={cor} /><rect x={x0 + g * 1.6} y={-E / 2 + r * (E / 2) + g * 1.5} width={x1 - x0 - g * 3.2} height={E * 0.07} rx={g * 0.4} fill="#fff" opacity={0.22} /></g>); } } return <g key={k} transform={`translate(${a0[0]} ${a0[1]}) rotate(${an})`}><rect x={-E * 0.04} y={-E / 2 - E * 0.06} width={L + E * 0.08} height={E * 1.12} fill="#5b2a12" /><rect x={0} y={-E / 2} width={L} height={E} fill="#f4e9dc" />{tj}</g>; });
+      const E = (it.esp || 0.3) * Math.min(6, Math.max(1, fsI * 2.2 - 1.2)), segs = it.pts.slice(1).map((b, k) => { const a0 = it.pts[k], L = Math.hypot(b[0] - a0[0], b[1] - a0[1]), an = (Math.atan2(b[1] - a0[1], b[0] - a0[0]) * 180) / Math.PI, tj = []; for (let r = 0; r < 2; r++) for (let x = r ? -E : 0; x < L; x += E * 2) { const x0 = Math.max(0, x), x1 = Math.min(L, x + E * 2); const g = E * 0.07; if (x1 - x0 > g * 2) { const cor = ['#c2410c', '#a8380b', '#d1541c'][(Math.round(x / (E * 2)) + r * 2) % 3]; tj.push(<g key={r + '_' + x.toFixed(3)}><rect x={x0 + g} y={-E / 2 + r * (E / 2) + g} width={x1 - x0 - g * 2} height={E / 2 - g * 2} rx={g * 0.6} fill={cor} /><rect x={x0 + g * 1.6} y={-E / 2 + r * (E / 2) + g * 1.5} width={Math.max(0, x1 - x0 - g * 3.2)} height={E * 0.07} rx={g * 0.4} fill="#fff" opacity={0.22} /></g>); } } return <g key={k} transform={`translate(${a0[0]} ${a0[1]}) rotate(${an})`}><rect x={-E * 0.04} y={-E / 2 - E * 0.06} width={L + E * 0.08} height={E * 1.12} fill="#5b2a12" /><rect x={0} y={-E / 2} width={L} height={E} fill="#f4e9dc" />{tj}</g>; });
       return <g style={st}>{segs}{it.nome && <T x={m[0] - Math.sin((a * Math.PI) / 180) * 0.5} y={m[1] + Math.cos((a * Math.PI) / 180) * 0.5} tam={0.4} rot={rotLeg(a)} cor="#7c2d12" fundo="#fff">{it.nome}</T>}</g>;
     }
     { // tubo de gás: cano amarelo com contorno, brilho e conexões nas dobras (tracejado se enterrado)
@@ -403,7 +403,8 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   const mudar = (p, semHist) => setItens((l) => l.map((i) => (i.id === sel ? { ...i, ...p } : i)), semHist);
 
   const down = (e) => {
-    ptrs.current.set(e.pointerId, [e.clientX, e.clientY]); e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (e.isPrimary) { ptrs.current.clear(); arr.current = null; } // dedo novo: descarta toques perdidos (evita travar em "pinça")
+    ptrs.current.set(e.pointerId, [e.clientX, e.clientY]); try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* ok */ }
     if (ptrs.current.size === 2) { const [a, b] = [...ptrs.current.values()]; arr.current = { k: 'pinca', d0: Math.hypot(a[0] - b[0], a[1] - b[1]), vb0: V, m0: pt({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 }) }; setRasc(null); return; }
     const p = pt(e);
     if (calib) { if (!calib.a) setCalib({ a: p }); else { setCalib({ ...calib, b: p }); } return; }
@@ -411,7 +412,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
       const h = e.target.closest?.('[data-h]');
       if (h && it) { arr.current = { k: 'alca', h: h.getAttribute('data-h'), it0: it }; salvar((c) => c); return; }
       const g = e.target.closest?.('[data-id]'); const id = g?.getAttribute('data-id');
-      if (id) { const i0 = itens.find((i) => i.id === id); const agora = Date.now(); if (ultToque.current.id === id && agora - ultToque.current.t < 350 && temTexto(i0)) { setSel(id); setEditTxt({ id }); ultToque.current = {}; return; } ultToque.current = { id, t: agora }; setSel(id); arr.current = { k: 'mover', p0: p, it0: i0, hist: false }; return; }
+      if (id) { const i0 = itens.find((i) => i.id === id); setSel(id); arr.current = { k: 'mover', p0: p, it0: i0, hist: false }; return; }
       setSel(null); arr.current = { k: 'pan', c0: [e.clientX, e.clientY], vb0: V }; return;
     }
     const q = snap(p);
@@ -447,6 +448,8 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   const up = (e) => {
     ptrs.current.delete(e.pointerId);
     const a = arr.current; arr.current = null;
+    // toque duplo (sem arrastar) no mesmo item abre a edição do texto
+    if (a?.k === 'mover' && !a.hist) { const agora = Date.now(), id = a.it0.id; if (ultToque.current.id === id && agora - ultToque.current.t < 400 && temTexto(a.it0)) { setEditTxt({ id }); ultToque.current = {}; } else ultToque.current = { id, t: agora }; }
     if (a?.k === 'rasc' && rasc) {
       const { t, a: A, b: B } = rasc; setRasc(null);
       if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 0.3) return;
@@ -502,7 +505,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
       {ferr === 'piso' && <div className="cq-sub"><span>Tipo do piso:</span>{Object.entries(TEXTURAS).map(([k, t]) => <button key={k} className={texPiso === k ? 'on' : ''} onClick={() => setTexPiso(k)}><svg width="22" height="22" viewBox="0 0 1.2 1.2"><Defs /><rect width="1.2" height="1.2" rx="0.15" fill={`url(#cq-${k})`} /></svg>{t}</button>)}</div>}
       {painel === 'simb' && <div className="cq-simb">{Object.entries(SIMBOLOS).filter(([k]) => k !== 'bobtail').map(([k, s]) => <button key={k} className={simb === k ? 'on' : ''} onClick={() => { setSimb(k); setFerr('simb'); setPainel(null); }}>{s.nome}{s.req ? ` (${TIPOS_OBJ[s.req].req} m)` : ''}</button>)}</div>}
       <div className="cq-area" ref={wrap}>
-        <svg ref={svg} viewBox={`${V[0]} ${V[1]} ${V[2]} ${V[2] * asp}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ touchAction: 'none' }}>
+        <svg ref={svg} viewBox={`${V[0]} ${V[1]} ${V[2]} ${V[2] * asp}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={(e) => ptrs.current.delete(e.pointerId)} style={{ touchAction: 'none' }}>
           <Defs />
           <rect x={V[0]} y={V[1]} width={V[2]} height={V[2] * 2} fill="#f8fafc" />
           {grade}
