@@ -57,6 +57,7 @@ const FERR = [
   ['sel', 'Mover'], ['edif', 'Edificação'], ['piso', 'Piso'], ['rua', 'Rua'], ['divisa', 'Divisa'], ['muro', 'Muro'], ['texto', 'Texto'],
   ['central', 'Central'], ['bobtail', 'Bobtail'], ['mang', 'Mangueira'], ['tubo', 'Tubo'], ['cota', 'Cota'], ['seta', 'Seta'], ['simb', 'Símbolo'],
 ];
+const MED = createContext(false); // mostrar o tamanho de cada coisa
 const HIT = createContext(0); // largura da área de toque em volta de linhas e itens pequenos (só no editor)
 
 // ── geometria
@@ -68,7 +69,38 @@ const caminhoSuave = (pts) => { if (pts.length < 3) return 'M' + pts.map((p) => 
 const comprSuave = (pts) => { if (pts.length < 3) return compr(pts); const s = []; const P = (t, a, b, c) => [(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * b[0] + t * t * c[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * b[1] + t * t * c[1]]; let ini = pts[0]; s.push(ini); for (let i = 1; i < pts.length - 1; i++) { const fim = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2]; for (let k = 1; k <= 12; k++) s.push(P(k / 12, ini, pts[i], fim)); ini = fim; } s.push(pts[pts.length - 1]); return compr(s); };
 // distância de um ponto à central (retângulo girado)
 function distCentral(p, c) { const a = (-(c.rot || 0) * Math.PI) / 180, q = rot([p[0] - c.x, p[1] - c.y], a); return Math.hypot(Math.max(Math.abs(q[0]) - c.w / 2, 0), Math.max(Math.abs(q[1]) - c.h / 2, 0)); }
-export function caixaItens(itens) {
+// ponto da central (retângulo girado) mais perto de p
+function pertoCentral(c, p) { const a = ((c.rot || 0) * Math.PI) / 180, q = rot([p[0] - c.x, p[1] - c.y], -a), l = [Math.max(-c.w / 2, Math.min(c.w / 2, q[0])), Math.max(-c.h / 2, Math.min(c.h / 2, q[1]))], w = rot(l, a); return [c.x + w[0], c.y + w[1]]; }
+// pontos de amostra do contorno de um item (para achar a menor distância até a central)
+function amostras(it) {
+  const seg = (a, b, out) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 0.1)); for (let i = 0; i <= n; i++) out.push([a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]); };
+  const out = [];
+  if (it.t === 'rua' && it.pts) { const off = (it.larg || 7) / 2 + (it.calc ?? 2); for (let i = 1; i < it.pts.length; i++) { const a = it.pts[i - 1], b = it.pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; for (const sg of [1, -1]) seg([a[0] + n[0] * off * sg, a[1] + n[1] * off * sg], [b[0] + n[0] * off * sg, b[1] + n[1] * off * sg], out); } return out; }
+  if (it.pts) { for (let i = 1; i < it.pts.length; i++) seg(it.pts[i - 1], it.pts[i], out); return out; }
+  const S = it.t === 'simb' ? SIMBOLOS[it.k] : null, w = it.w || S?.w, h = it.h || S?.h;
+  if (w && h) { const cs = cantos({ ...it, w, h }); for (let i = 0; i < 4; i++) seg(cs[i], cs[(i + 1) % 4], out); return out; }
+  return [[it.x, it.y]];
+}
+export function cotaEntre(c, it) {
+  let best = null;
+  for (const p of amostras(it)) { const q = pertoCentral(c, p), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (!best || d < best.d) best = { d, a: q, b: p }; }
+  for (const q of cantos(c)) for (const p of amostras(it)) { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < best.d) best = { d, a: q, b: p }; }
+  return best;
+}
+// cotas automáticas seguem a central e o item quando eles se mexem
+export function resolverCotas(itens) {
+  const por = Object.fromEntries(itens.map((i) => [i.id, i]));
+  return itens.flatMap((i) => {
+    if (i.t !== 'cota' || !i.auto) return [i];
+    const c = por[i.auto.a]; if (!c) return [];
+    if (i.auto.dim) { const cs = cantos(c), an = ((c.rot || 0) * Math.PI) / 180, off = 0.7; const [p, q, n] = i.auto.dim === 'w' ? [cs[3], cs[2], [-Math.sin(an), Math.cos(an)]] : [cs[1], cs[2], [Math.cos(an), Math.sin(an)]]; return [{ ...i, pts: [[p[0] + n[0] * off, p[1] + n[1] * off], [q[0] + n[0] * off, q[1] + n[1] * off]] }]; }
+    const o = por[i.auto.b]; if (!o) return [];
+    const r = cotaEntre(c, o); if (!r || r.d < 0.05) return [];
+    return [{ ...i, pts: [r.a, r.b] }];
+  });
+}
+export function caixaItens(itens0) {
+  const itens = resolverCotas(itens0);
   const xs = [], ys = [];
   for (const it of itens) {
     const S = it.t === 'simb' ? SIMBOLOS[it.k] : null;
@@ -233,7 +265,19 @@ const T = ({ x, y, tam: t0 = 0.55, cor = '#111827', peso = 700, rot: rr = 0, anc
 ); };
 function rotLeg(a) { let r = ((a % 360) + 360) % 360; if (r > 90 && r < 270) r -= 180; return r; }
 
-export function Item(props) { const fs = useContext(FS), ft = props.it.ft || 1; return ft === 1 ? <ItemCorpo {...props} fsI={fs} /> : <FS.Provider value={fs * ft}><ItemCorpo {...props} fsI={fs} /></FS.Provider>; }
+export function Item(props) { const fs = useContext(FS), ft = props.it.ft || 1, med = useContext(MED); const corpo = ft === 1 ? <ItemCorpo {...props} fsI={fs} /> : <FS.Provider value={fs * ft}><ItemCorpo {...props} fsI={fs} /></FS.Provider>; return med ? <>{corpo}<Medida it={props.it} /></> : corpo; }
+// etiqueta com o tamanho do item (comprimento, largura × profundidade, rua e calçada)
+function Medida({ it }) {
+  const azul = '#0369a1';
+  if (['divisa', 'muro', 'tubo', 'mang'].includes(it.t) && it.pts) {
+    const L = it.t === 'mang' ? comprSuave(it.pts) : compr(it.pts), k = it.pts.slice(1).reduce((b, p, i) => (Math.hypot(p[0] - it.pts[i][0], p[1] - it.pts[i][1]) > Math.hypot(it.pts[b + 1][0] - it.pts[b][0], it.pts[b + 1][1] - it.pts[b][1]) ? i : b), 0), a = it.pts[k], b = it.pts[k + 1], an = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], off = it.t === 'muro' ? 0.9 : 0.75;
+    if (it.t === 'mang') return null;
+    return <T x={m[0] + Math.sin((an * Math.PI) / 180) * off} y={m[1] - Math.cos((an * Math.PI) / 180) * off} tam={0.36} rot={rotLeg(an)} cor={azul} fundo="#fff">{`${fmt(L, 2)} m`}</T>;
+  }
+  if (it.t === 'rua' && it.pts) { const a = it.pts[0], b = it.pts[1], an = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, m = [(a[0] * 0.25 + b[0] * 0.75), (a[1] * 0.25 + b[1] * 0.75)], of = (it.larg || 7) / 4, ar = (an * Math.PI) / 180; return <T x={m[0] - Math.sin(ar) * of} y={m[1] + Math.cos(ar) * of} tam={0.38} rot={rotLeg(an)} cor="#e0f2fe">{`rua ${fmt(it.larg || 7, 1)} m · calçada ${fmt(it.calc ?? 2, 1)} m`}</T>; }
+  if ((it.t === 'edif' || it.t === 'piso') && it.w) { const an = ((it.rot || 0) * Math.PI) / 180, d = it.h / 2 - 0.45; return <T x={it.x - Math.sin(an) * d} y={it.y + Math.cos(an) * d} tam={0.34} rot={rotLeg(it.rot || 0)} cor={it.t === 'edif' ? '#e0f2fe' : azul} fundo={it.t === 'piso' ? '#ffffffcc' : undefined}>{`${fmt(it.w, 2)} × ${fmt(it.h, 2)} m`}</T>; }
+  return null;
+}
 function ItemCorpo({ it, sel, ruim, fsI }) {
   const st = sel ? { filter: 'drop-shadow(0 0 0.15px #2563eb)' } : undefined;
   if (it.t === 'edif' || it.t === 'piso') {
@@ -327,7 +371,8 @@ function Toque({ it }) {
   if (it.t === 'texto' || it.t === 'simb') return <circle cx={it.x} cy={it.y} r={h * 0.75} fill="#000" fillOpacity={0.001} />;
   return null;
 }
-export function Itens({ itens, sel, ruins = new Set() }) {
+export function Itens({ itens: itens0, sel, ruins = new Set() }) {
+  const itens = resolverCotas(itens0);
   return [...itens].sort((a, b) => (ORDEM[a.t] ?? 5) - (ORDEM[b.t] ?? 5)).map((it) => <g key={it.id} data-id={it.id}><Item it={it} sel={sel === it.id} ruim={ruins.has(it.id)} /><Toque it={it} /></g>);
 }
 
@@ -404,7 +449,7 @@ export const CroquiFolha = forwardRef(function CroquiFolha({ croqui, dados }, re
       <clipPath id="cq-area"><rect x={GX0 + 2} y={GY0 + 2} width={GX1 - GX0 - 4} height={GY1 - GY0 - 4} /></clipPath>
       <g clipPath="url(#cq-area)"><g transform={`translate(${ox} ${oy}) scale(${k})`}>
         {f?.src && f.mpp && <image href={f.src} x={f.x || 0} y={f.y || 0} width={f.w * f.mpp} height={f.h * f.mpp} opacity={f.opac ?? 0.55} preserveAspectRatio="none" />}
-        <FS.Provider value={Math.min(2.6, Math.max(1, 9 / (0.45 * k)))}><Itens itens={itens} ruins={ruins} /></FS.Provider>
+        <FS.Provider value={Math.min(2.6, Math.max(1, 9 / (0.45 * k)))}><MED.Provider value={!!croqui?.medidas}><Itens itens={itens} ruins={ruins} /></MED.Provider></FS.Provider>
       </g></g>
       {/* escala gráfica */}
       <g transform={`translate(${GX0 + 20} ${GY1 - 24})`}><rect width={barra * k} height="6" fill="#111" /><rect width={(barra * k) / 2} height="6" fill="#fff" stroke="#111" strokeWidth="1" /><text y="-4" fontSize="10" fontFamily="Arial">0</text><text x={barra * k} y="-4" fontSize="10" fontFamily="Arial" textAnchor="middle">{barra} m</text><text x={barra * k + 12} y="6" fontSize="10" fontFamily="Arial">escala gráfica</text></g>
@@ -437,6 +482,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   const [estDiv, setEstDiv] = useState('divisa');
   const [famTubo, setFamTubo] = useState('multicamada');
   const [cfgCentral, setCfgCentral] = useState(false);
+  const [pergunta, setPergunta] = useState(null); // { id, tipo: 'obj'|'central', n } — cotar automático?
   const [editTxt, setEditTxt] = useState(null); // { id } edição do texto do item selecionado
   const [sel, setSel] = useState(null);
   const [vb, setVb] = useState(null); // viewBox [x, y, w]
@@ -473,6 +519,26 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   // ângulo em passos de 15° (linhas retas e alinhadas)
   const orto = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); const s15 = Math.round(ang / (Math.PI / 12)) * (Math.PI / 12); if (Math.abs(ang - s15) < 0.06) ang = s15; return snap([a[0] + Math.cos(ang) * L, a[1] + Math.sin(ang) * L]); };
   const it = itens.find((i) => i.id === sel);
+  // itens que pedem cota até a central (o que tem afastamento ou desenha o terreno)
+  const cotavel = (i) => (i.t === 'simb' && i.k !== 'norte') || ['edif', 'divisa', 'muro', 'rua'].includes(i.t);
+  const cotasPara = (novo, lista) => {
+    const cs = lista.filter((i) => i.t === 'central'), out = [];
+    if (novo.t === 'central') {
+      out.push({ id: uid(), t: 'cota', auto: { a: novo.id, dim: 'w' } }, { id: uid(), t: 'cota', auto: { a: novo.id, dim: 'h' } });
+      for (const o of lista) if (cotavel(o) && (cotaEntre(novo, o)?.d ?? 99) < 12) out.push({ id: uid(), t: 'cota', auto: { a: novo.id, b: o.id } });
+    } else if (cotavel(novo) && cs.length) {
+      const c = cs.map((c2) => [c2, cotaEntre(c2, novo)?.d ?? 99]).sort((x, y) => x[1] - y[1])[0][0];
+      out.push({ id: uid(), t: 'cota', auto: { a: c.id, b: novo.id } });
+    }
+    return out;
+  };
+  const colocar = (novo) => {
+    const modo = croqui.cotaAuto, extra = modo === 'nunca' ? [] : cotasPara(novo, itens);
+    if (modo === 'sempre') setItens((l) => [...l, novo, ...extra]);
+    else { setItens((l) => [...l, novo]); if (extra.length) setPergunta({ id: novo.id, tipo: novo.t === 'central' ? 'central' : 'obj', n: extra.length, d: novo.t !== 'central' ? cotaEntre(itens.filter((i) => i.t === 'central').map((c) => [c, cotaEntre(c, novo)?.d ?? 99]).sort((x, y) => x[1] - y[1])[0][0], novo)?.d : null }); }
+    setSel(novo.id); setFerr('sel');
+  };
+  const aceitarCota = (sempre) => { const novo = itens.find((i) => i.id === pergunta?.id); setPergunta(null); if (!novo && !sempre) return; salvar((cq) => ({ ...cq, ...(sempre ? { cotaAuto: 'sempre' } : {}), itens: [...(cq.itens || []), ...(novo ? cotasPara(novo, cq.itens || []) : [])] })); };
   const mudar = (p, semHist) => setItens((l) => l.map((i) => (i.id === sel ? { ...i, ...p } : i)), semHist);
 
   const down = (e) => {
@@ -485,15 +551,15 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
       const h = e.target.closest?.('[data-h]');
       if (h && it) { arr.current = { k: 'alca', h: h.getAttribute('data-h'), it0: it }; salvar((c) => c); return; }
       const g = e.target.closest?.('[data-id]'); const id = g?.getAttribute('data-id');
-      if (id) { const i0 = itens.find((i) => i.id === id); setSel(id); arr.current = { k: 'mover', p0: p, it0: i0, hist: false }; return; }
+      if (id) { const i0 = itens.find((i) => i.id === id); setSel(id); arr.current = i0?.auto ? null : { k: 'mover', p0: p, it0: i0, hist: false }; return; }
       setSel(null); arr.current = { k: 'pan', c0: [e.clientX, e.clientY], vb0: V }; return;
     }
     const q = snap(p);
     if (['edif', 'piso'].includes(ferr)) { setRasc({ t: ferr, a: q, b: q }); arr.current = { k: 'rasc' }; return; }
     if (['rua', 'divisa', 'muro', 'tubo', 'mang', 'cota', 'seta'].includes(ferr)) { setRasc({ t: ferr, a: q, b: q }); arr.current = { k: 'rasc' }; return; }
     if (ferr === 'texto') { const id = uid(); setItens((l) => [...l, { id, t: 'texto', x: q[0], y: q[1], nome: '', tam: 0.6 }]); setSel(id); setFerr('sel'); setEditTxt({ id, novo: true }); return; }
-    if (ferr === 'bobtail' || ferr === 'simb') { const k2 = ferr === 'bobtail' ? 'bobtail' : simb; const id = uid(); setItens((l) => [...l, { id, t: 'simb', k: k2, x: q[0], y: q[1], rot: 0 }]); setSel(id); setFerr('sel'); return; }
-    if (ferr === 'central') { const c = centralPadrao || { w: 1.5, h: 1.25, nome: '1×B190', tanque: 'B190', qtd: 1, kit: { tanque: 'B190', qtd: 1 } }; const id = uid(); setItens((l) => [...l, { id, t: 'central', x: q[0], y: q[1], rot: 0, ...c, doModelo: !!centralPadrao }]); setSel(id); setFerr('sel'); }
+    if (ferr === 'bobtail' || ferr === 'simb') { const k2 = ferr === 'bobtail' ? 'bobtail' : simb; colocar({ id: uid(), t: 'simb', k: k2, x: q[0], y: q[1], rot: 0 }); return; }
+    if (ferr === 'central') { const c = centralPadrao || { w: 1.5, h: 1.25, nome: '1×B190', tanque: 'B190', qtd: 1, kit: { tanque: 'B190', qtd: 1 } }; colocar({ id: uid(), t: 'central', x: q[0], y: q[1], rot: 0, ...c, doModelo: !!centralPadrao }); }
   };
   const move = (e) => {
     if (ptrs.current.has(e.pointerId)) ptrs.current.set(e.pointerId, [e.clientX, e.clientY]);
@@ -528,9 +594,8 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
       const { t, a: A, b: B } = rasc; setRasc(null);
       if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 0.3) return;
       const id = uid();
-      if (t === 'edif' || t === 'piso') setItens((l) => [...l, { id, t, x: r1((A[0] + B[0]) / 2), y: r1((A[1] + B[1]) / 2), w: r1(Math.abs(B[0] - A[0])), h: r1(Math.abs(B[1] - A[1])), rot: 0, ...(t === 'edif' ? { nome: 'EDIFICAÇÃO' } : { tex: texPiso }) }]);
-      else setItens((l) => [...l, { id, t, pts: [A, B], ...(t === 'rua' ? { larg: 7, calc: 2, nome: 'RUA' } : t === 'mang' ? { max: 30 } : t === 'divisa' ? { estilo: estDiv } : t === 'tubo' ? { fam: famTubo, diam: TUBOS[famTubo].d[famTubo === 'liquida' ? 1 : Math.min(1, TUBOS[famTubo].d.length - 1)] } : {}) }]);
-      setSel(id); setFerr('sel');
+      if (t === 'edif' || t === 'piso') colocar({ id, t, x: r1((A[0] + B[0]) / 2), y: r1((A[1] + B[1]) / 2), w: r1(Math.abs(B[0] - A[0])), h: r1(Math.abs(B[1] - A[1])), rot: 0, ...(t === 'edif' ? { nome: 'EDIFICAÇÃO' } : { tex: texPiso }) });
+      else colocar({ id, t, pts: [A, B], ...(t === 'rua' ? { larg: 7, calc: 2, nome: 'RUA' } : t === 'mang' ? { max: 30 } : t === 'divisa' ? { estilo: estDiv } : t === 'tubo' ? { fam: famTubo, diam: TUBOS[famTubo].d[famTubo === 'liquida' ? 1 : Math.min(1, TUBOS[famTubo].d.length - 1)] } : {}) });
     }
   };
   const roda = (e) => { e.preventDefault(); const p = pt(e), f = e.deltaY < 0 ? 0.87 : 1.15, w = Math.min(400, Math.max(4, V[2] * f)), g = w / V[2]; setVb([p[0] - (p[0] - V[0]) * g, p[1] - (p[1] - V[1]) * g, w]); };
@@ -567,8 +632,8 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   const grade = []; { const step = V[2] > 120 ? 10 : V[2] > 50 ? 5 : 1; const x0 = Math.floor(V[0] / step) * step, y0 = Math.floor(V[1] / step) * step; for (let x = x0; x < V[0] + V[2]; x += step) grade.push(<line key={'x' + x} x1={x} y1={V[1]} x2={x} y2={V[1] + V[2] * 2} stroke={x % (step * 5) === 0 ? '#cbd5e1' : '#e2e8f0'} strokeWidth={V[2] / 900} />); for (let y = y0; y < V[1] + V[2] * 2; y += step) grade.push(<line key={'y' + y} x1={V[0]} y1={y} x2={V[0] + V[2]} y2={y} stroke={y % (step * 5) === 0 ? '#cbd5e1' : '#e2e8f0'} strokeWidth={V[2] / 900} />); }
   const hs = V[2] / 42; // tamanho das alças
   const pxm = (wrap.current?.clientWidth || 800) / V[2], fsEd = Math.min(3, Math.max(1, 10 / (0.45 * pxm)));
-  const giro = it && !it.pts ? (() => { const S = it.t === 'simb' ? SIMBOLOS[it.k] : null, hh = it.h || S?.h || 0.6, kS = S && it.k !== 'bobtail' ? Math.max(1, (0.55 * fsEd) / Math.max(S.w, S.h)) : 1, dd = (hh * kS) / 2 + hs * 3, an = ((it.rot || 0) * Math.PI) / 180; return [it.x + Math.sin(an) * dd, it.y - Math.cos(an) * dd]; })() : null;
-  const alcas = it && ferr === 'sel' ? (it.pts ? it.pts.map((p, i) => <circle key={i} data-h={'p' + i} cx={p[0]} cy={p[1]} r={hs} fill="#fff" stroke="#2563eb" strokeWidth={hs / 3} />) : [
+  const giro = it && !it.pts && !it.auto ? (() => { const S = it.t === 'simb' ? SIMBOLOS[it.k] : null, hh = it.h || S?.h || 0.6, kS = S && it.k !== 'bobtail' ? Math.max(1, (0.55 * fsEd) / Math.max(S.w, S.h)) : 1, dd = (hh * kS) / 2 + hs * 3, an = ((it.rot || 0) * Math.PI) / 180; return [it.x + Math.sin(an) * dd, it.y - Math.cos(an) * dd]; })() : null;
+  const alcas = it && ferr === 'sel' && !it.auto ? (it.pts ? it.pts.map((p, i) => <circle key={i} data-h={'p' + i} cx={p[0]} cy={p[1]} r={hs} fill="#fff" stroke="#2563eb" strokeWidth={hs / 3} />) : [
     ...(it.w && it.t !== 'simb' ? [<circle key="r" data-h="r" cx={cantos(it)[2][0]} cy={cantos(it)[2][1]} r={hs} fill="#fff" stroke="#2563eb" strokeWidth={hs / 3} />] : []),
     <g key="g"><line x1={it.x} y1={it.y} x2={giro[0]} y2={giro[1]} stroke="#16a34a" strokeWidth={hs / 4} strokeDasharray={`${hs / 2} ${hs / 3}`} /><circle data-h="g" cx={giro[0]} cy={giro[1]} r={hs * 1.05} fill="#dcfce7" stroke="#16a34a" strokeWidth={hs / 3} /><path data-h="g" d={`M${giro[0] - hs * 0.5} ${giro[1]} a${hs * 0.5} ${hs * 0.5} 0 1 1 ${hs * 0.5} ${hs * 0.5}`} stroke="#15803d" strokeWidth={hs / 4} fill="none" /></g>,
   ]) : null;
@@ -591,17 +656,23 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
           <rect x={V[0]} y={V[1]} width={V[2]} height={V[2] * 2} fill="#f8fafc" />
           {grade}
           {f?.src && <image href={f.src} x={f.x} y={f.y} width={f.w * f.mpp} height={f.h * f.mpp} opacity={f.opac ?? 0.6} preserveAspectRatio="none" style={{ pointerEvents: 'none' }} />}
-          <FS.Provider value={fsEd}><HIT.Provider value={V[2] / 26}><Itens itens={itens} sel={sel} ruins={ruins} /></HIT.Provider></FS.Provider>
+          <FS.Provider value={fsEd}><HIT.Provider value={V[2] / 26}><MED.Provider value={!!croqui.medidas}><Itens itens={itens} sel={sel} ruins={ruins} /></MED.Provider></HIT.Provider></FS.Provider>
           {rascItem && <g opacity={0.75}><Item it={rascItem} /></g>}
           {comp != null && <T x={rasc.b[0]} y={rasc.b[1] - hs * 2} tam={hs * 1.6} cor="#1d4ed8" fundo="#fff">{fmt(comp, 1)} m</T>}
           {alcas}
           {calib?.a && <circle cx={calib.a[0]} cy={calib.a[1]} r={hs} fill="#7c3aed" />}{calib?.b && <><circle cx={calib.b[0]} cy={calib.b[1]} r={hs} fill="#7c3aed" /><line x1={calib.a[0]} y1={calib.a[1]} x2={calib.b[0]} y2={calib.b[1]} stroke="#7c3aed" strokeWidth={hs / 2} /></>}
         </svg>
         <div className="cq-zoom"><button onClick={() => setVb([V[0] + V[2] * 0.1, V[1] + V[2] * asp * 0.1, V[2] * 0.8])}>＋</button><button onClick={() => setVb([V[0] - V[2] * 0.125, V[1] - V[2] * asp * 0.125, V[2] * 1.25])}>−</button><button title="Ver tudo" onClick={enquadrar}>⤢</button><button title="Desfazer" disabled={!hist.length} onClick={desfazer}>↶</button>{!cheia && <button className="cq-btn-cheia" title="Tela cheia" onClick={() => { setCheia(true); setTimeout(enquadrar, 180); }}>⛶</button>}</div>
-        {!editTxt && !cheia && <div className="cq-dica">{dica}</div>}
+        {!editTxt && !cheia && !pergunta && <div className="cq-dica">{dica}</div>}
+        {pergunta && !editTxt && <div className="cq-pergunta" onPointerDown={(e) => e.stopPropagation()}>
+          <span>📏 {pergunta.tipo === 'central' ? `Colocar as cotas da central (largura, profundidade${pergunta.n > 2 ? ` e distância até ${pergunta.n - 2} ${pergunta.n - 2 > 1 ? 'itens próximos' : 'item próximo'}` : ''})?` : `Cotar a distância até a central${pergunta.d != null ? ` (${fmt(pergunta.d, 2)} m)` : ''}?`}</span>
+          <div><button className="primary" onClick={() => aceitarCota(false)}>✓ Cotar</button><button onClick={() => aceitarCota(true)}>Sempre</button><button onClick={() => setPergunta(null)}>Agora não</button><button className="link-btn" onClick={() => { setPergunta(null); salvar((cq) => ({ ...cq, cotaAuto: 'nunca' }), true); }}>Nunca perguntar</button></div>
+        </div>}
         {it && !calib && !editTxt && ferr === 'sel' && <div className="cq-selbar">
           <b>{nomeTipo(it)}</b>
           {temTexto(it) && <button onClick={() => setEditTxt({ id: it.id })}>✏️ Texto</button>}
+          {cotavel(it) && itens.some((i) => i.t === 'central') && <button title="Cotar até a central" onClick={() => setItens((l) => [...l, ...cotasPara(it, l)])}>📏</button>}
+          {it.t === 'central' && <button title="Cotas da central" onClick={() => setItens((l) => [...l, ...cotasPara(it, l.filter((i) => !(i.auto && i.auto.a === it.id)))])}>📏</button>}
           {(it.w || it.t === 'texto' || it.t === 'simb') && <button onClick={() => mudar({ rot: ((it.rot || 0) + 90) % 360 })} title="Girar 90°">⟳</button>}
           <button onClick={() => { const id = uid(); setItens((l) => [...l, { ...it, id, ...(it.pts ? { pts: it.pts.map((p) => [p[0] + 1, p[1] + 1]) } : { x: it.x + 1, y: it.y + 1 }) }]); setSel(id); }} title="Duplicar">⧉</button>
           <button className="perigo" onClick={() => { setItens((l) => l.filter((i) => i.id !== sel)); setSel(null); }} title="Apagar">🗑</button>
@@ -613,6 +684,8 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
       {it && !calib && (!cheia || mais) && <div ref={painelRef} className={cheia ? 'cq-sheet' : ''}>{cheia && <button className="cq-sheet-x" onClick={() => setMais(false)}>✕ Fechar</button>}<PainelItem it={it} mudar={mudar} apagar={() => { setItens((l) => l.filter((i) => i.id !== sel)); setSel(null); }} duplicar={() => { const id = uid(); setItens((l) => [...l, { ...it, id, ...(it.pts ? { pts: it.pts.map((p) => [p[0] + 1, p[1] + 1]) } : { x: it.x + 1, y: it.y + 1 }) }]); setSel(id); }} conflito={cf.filter((c) => c.id === it.id)} /></div>}
       {cf.length > 0 && !it && <div className="cq-alerta">⚠ Afastamento: {cf.map((c) => `${c.nome} a ${fmt(c.d, 1)} m da central (mín. ${fmt(c.req, 1)} m)`).join(' · ')}</div>}
       <div className="cq-acoes">
+        <button className={croqui.medidas ? 'on' : ''} onClick={() => salvar((cq) => ({ ...cq, medidas: !cq.medidas }))}>📏 Medidas {croqui.medidas ? 'ligadas' : 'desligadas'}</button>
+        <button onClick={() => salvar((cq) => ({ ...cq, cotaAuto: !cq.cotaAuto ? 'sempre' : cq.cotaAuto === 'sempre' ? 'nunca' : undefined }))}>↔️ Cotas até a central: {!croqui.cotaAuto ? 'perguntar' : croqui.cotaAuto === 'sempre' ? 'sempre' : 'nunca'}</button>
         <button onClick={() => setPainel(painel === 'modelos' ? null : 'modelos')}>📋 Modelos</button>
         <button onClick={() => setPainel(painel === 'fundo' ? null : 'fundo')}>🗺 Fundo / satélite</button>
         <button onClick={() => setPainel(painel === 'ia' ? null : 'ia')}>🤖 Foto do rascunho</button>
