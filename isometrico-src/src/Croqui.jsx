@@ -189,13 +189,26 @@ export function Item({ it, sel, ruim }) {
       {c > 0 && <T x={m[0] + Math.sin((a * Math.PI) / 180) * (L / 2 + c / 2)} y={m[1] - Math.cos((a * Math.PI) / 180) * (L / 2 + c / 2)} tam={0.5} cor="#374151" rot={rotLeg(a)}>{it.calcNome || 'CALÇADA'}</T>}</g>;
   }
   if (it.t === 'divisa' || it.t === 'muro' || it.t === 'tubo') {
-    const d = 'M' + it.pts.map((p) => p.join(' ')).join(' L'), a = Math.atan2(it.pts[1][1] - it.pts[0][1], it.pts[1][0] - it.pts[0][0]) * 180 / Math.PI, m = it.pts[0].map((v, i) => (v + it.pts[1][i]) / 2);
+    const kL = it.pts.slice(1).reduce((best, p, k) => (Math.hypot(p[0] - it.pts[k][0], p[1] - it.pts[k][1]) > Math.hypot(it.pts[best + 1][0] - it.pts[best][0], it.pts[best + 1][1] - it.pts[best][1]) ? k : best), 0), pA = it.pts[kL], pB = it.pts[kL + 1];
+    const d = 'M' + it.pts.map((p) => p.join(' ')).join(' L'), a = Math.atan2(pB[1] - pA[1], pB[0] - pA[0]) * 180 / Math.PI, m = pA.map((v, i) => (v + pB[i]) / 2);
     if (it.t === 'divisa') return <g style={st}><path d={d} stroke="#111827" strokeWidth={0.12} fill="none" /><path d={d} stroke="#fff" strokeWidth={0.04} fill="none" /><T x={m[0] - Math.sin((a * Math.PI) / 180) * 0.6} y={m[1] + Math.cos((a * Math.PI) / 180) * 0.6} tam={0.45} rot={rotLeg(a)}>{it.nome || 'DIVISA PROPRIEDADE'}</T></g>;
     if (it.t === 'muro') {
-      const E = (it.esp || 0.2) * Math.min(fsI, 2.2), segs = it.pts.slice(1).map((b, k) => { const a0 = it.pts[k], L = Math.hypot(b[0] - a0[0], b[1] - a0[1]), an = (Math.atan2(b[1] - a0[1], b[0] - a0[0]) * 180) / Math.PI, tj = []; for (let r = 0; r < 2; r++) for (let x = r ? -E : 0; x < L; x += E * 2) { const x0 = Math.max(0, x), x1 = Math.min(L, x + E * 2); if (x1 - x0 > 0.02) tj.push(<rect key={r + '_' + x.toFixed(2)} x={x0 + 0.012} y={-E / 2 + r * (E / 2) + 0.012} width={x1 - x0 - 0.024} height={E / 2 - 0.024} rx={0.01} fill={(Math.round(x / (E * 2)) + r) % 3 ? '#c2410c' : '#b45309'} />); } return <g key={k} transform={`translate(${a0[0]} ${a0[1]}) rotate(${an})`}><rect x={0} y={-E / 2} width={L} height={E} fill="#e7d9cf" />{tj}</g>; });
+      const E = (it.esp || 0.3) * Math.min(6, Math.max(1, fsI * 2.2 - 1.2)), segs = it.pts.slice(1).map((b, k) => { const a0 = it.pts[k], L = Math.hypot(b[0] - a0[0], b[1] - a0[1]), an = (Math.atan2(b[1] - a0[1], b[0] - a0[0]) * 180) / Math.PI, tj = []; for (let r = 0; r < 2; r++) for (let x = r ? -E : 0; x < L; x += E * 2) { const x0 = Math.max(0, x), x1 = Math.min(L, x + E * 2); const g = E * 0.07; if (x1 - x0 > g * 2) { const cor = ['#c2410c', '#a8380b', '#d1541c'][(Math.round(x / (E * 2)) + r * 2) % 3]; tj.push(<g key={r + '_' + x.toFixed(3)}><rect x={x0 + g} y={-E / 2 + r * (E / 2) + g} width={x1 - x0 - g * 2} height={E / 2 - g * 2} rx={g * 0.6} fill={cor} /><rect x={x0 + g * 1.6} y={-E / 2 + r * (E / 2) + g * 1.5} width={x1 - x0 - g * 3.2} height={E * 0.07} rx={g * 0.4} fill="#fff" opacity={0.22} /></g>); } } return <g key={k} transform={`translate(${a0[0]} ${a0[1]}) rotate(${an})`}><rect x={-E * 0.04} y={-E / 2 - E * 0.06} width={L + E * 0.08} height={E * 1.12} fill="#5b2a12" /><rect x={0} y={-E / 2} width={L} height={E} fill="#f4e9dc" />{tj}</g>; });
       return <g style={st}>{segs}{it.nome && <T x={m[0] - Math.sin((a * Math.PI) / 180) * 0.5} y={m[1] + Math.cos((a * Math.PI) / 180) * 0.5} tam={0.4} rot={rotLeg(a)} cor="#7c2d12" fundo="#fff">{it.nome}</T>}</g>;
     }
-    return <g style={st}><path d={d} stroke="#dc2626" strokeWidth={0.14} fill="none" strokeLinejoin="round" />{it.nome && <T x={m[0] - Math.sin((a * Math.PI) / 180) * 0.45} y={m[1] + Math.cos((a * Math.PI) / 180) * 0.45} tam={0.4} rot={rotLeg(a)} cor="#b91c1c">{it.nome}</T>}</g>;
+    { // tubo de gás: cano amarelo com contorno, brilho e conexões nas dobras (tracejado se enterrado)
+      const W = 0.16 * Math.min(5, Math.max(1, fsI * 1.8 - 0.8)), tr = it.enterrado ? `${W * 2.2} ${W * 1.2}` : undefined;
+      const juntas = it.pts.slice(1, -1);
+      return <g style={st}>
+        <path d={d} stroke="#0f172a" strokeOpacity={0.15} strokeWidth={W * 1.5} fill="none" strokeLinejoin="round" transform={`translate(${W * 0.25} ${W * 0.3})`} strokeDasharray={tr} />
+        <path d={d} stroke="#7c5a06" strokeWidth={W * 1.25} fill="none" strokeLinejoin="round" strokeDasharray={tr} />
+        <path d={d} stroke="#facc15" strokeWidth={W} fill="none" strokeLinejoin="round" strokeDasharray={tr} />
+        <path d={d} stroke="#fff7c2" strokeWidth={W * 0.28} fill="none" strokeLinejoin="round" transform={`translate(${-W * 0.12} ${-W * 0.14})`} strokeDasharray={tr} opacity={0.9} />
+        {juntas.map((p, k) => <rect key={k} x={p[0] - W * 0.85} y={p[1] - W * 0.85} width={W * 1.7} height={W * 1.7} rx={W * 0.35} fill="#f97316" stroke="#9a3412" strokeWidth={W * 0.15} />)}
+        {[it.pts[0], it.pts[it.pts.length - 1]].map((p, k) => <circle key={'e' + k} cx={p[0]} cy={p[1]} r={W * 0.8} fill="#f97316" stroke="#9a3412" strokeWidth={W * 0.15} />)}
+        {it.nome && <T x={m[0] - Math.sin((a * Math.PI) / 180) * (0.45 + W)} y={m[1] + Math.cos((a * Math.PI) / 180) * (0.45 + W)} tam={0.4} rot={rotLeg(a)} cor="#713f12" fundo="#fff">{it.nome}</T>}
+      </g>;
+    }
   }
   if (it.t === 'mang') {
     const L = comprSuave(it.pts), n2 = it.pts.length, mi = n2 % 2 ? it.pts[(n2 - 1) / 2] : it.pts[n2 / 2 - 1].map((v, i) => (v + it.pts[n2 / 2][i]) / 2), longa = it.max && L > it.max;
@@ -568,6 +581,7 @@ function PainelItem({ it, mudar, apagar, duplicar, conflito }) {
       {it.w && it.t !== 'simb' && <div className="cq-num"><label>Largura<input inputMode="decimal" value={String(it.w).replace('.', ',')} onChange={(e) => num(e.target.value) > 0 && mudar({ w: num(e.target.value) }, true)} /></label><label>Profund.<input inputMode="decimal" value={String(it.h).replace('.', ',')} onChange={(e) => num(e.target.value) > 0 && mudar({ h: num(e.target.value) }, true)} /></label></div>}
       {it.t === 'rua' && <input value={it.calcNome ?? 'CALÇADA'} placeholder="Texto da calçada" onChange={(e) => mudar({ calcNome: e.target.value }, true)} />}
       {it.t === 'rua' && <div className="cq-num"><label>Largura (m)<input inputMode="decimal" value={String(it.larg ?? 7).replace('.', ',')} onChange={(e) => mudar({ larg: num(e.target.value) || 7 }, true)} /></label><label>Calçada (m)<input inputMode="decimal" value={String(it.calc ?? 2).replace('.', ',')} onChange={(e) => mudar({ calc: num(e.target.value) }, true)} /></label></div>}
+      {it.t === 'tubo' && <label className="check"><input type="checkbox" checked={!!it.enterrado} onChange={(e) => mudar({ enterrado: e.target.checked })} /> Enterrado / embutido (tracejado)</label>}
       {it.t === 'mang' && <label className="cq-num">Mangueira do bobtail (m)<input inputMode="decimal" value={String(it.max ?? 30).replace('.', ',')} onChange={(e) => mudar({ max: num(e.target.value) || 30 }, true)} /></label>}
       {it.t === 'mang' && it.max && L > it.max && <div className="mp-te">A mangueira passa de {fmt(it.max, 0)} m: aproxime o bobtail ou use tomada de abastecimento.</div>}
       {it.t === 'texto' && <div className="cq-chips">{[0.4, 0.6, 0.9, 1.3].map((t) => <button key={t} className={(it.tam || 0.6) === t ? 'on' : ''} onClick={() => mudar({ tam: t })}>{t < 0.5 ? 'P' : t < 0.7 ? 'M' : t < 1 ? 'G' : 'GG'}</button>)}</div>}
