@@ -385,6 +385,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   const [, setTam] = useState(0);
   useEffect(() => { const el = wrap.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => setTam((n) => n + 1)); ro.observe(el); return () => ro.disconnect(); }, []);
   useEffect(() => { if (!sel) setMais(false); }, [sel]);
+  useEffect(() => { const t = setTimeout(() => enquadrar(), 320); return () => clearTimeout(t); }, [cheia]); // eslint-disable-line
   useEffect(() => { document.body.classList.toggle('cq-cheia-on', cheia); return () => document.body.classList.remove('cq-cheia-on'); }, [cheia]);
   const svg = useRef(null), ptrs = useRef(new Map()), arr = useRef(null), wrap = useRef(null);
   const ruins = useMemo(() => new Set(conflitos(itens).map((c) => c.id)), [itens]);
