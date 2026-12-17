@@ -71,7 +71,7 @@ const resumoDe = (p) => {
   return { metros, pontos, centrais, tanques };
 };
 
-export default function Inicio({ nome, lista, carregar, abrir, duplicar, excluir, novo, novoFotos, novoCroqui, atual, continuar }) {
+export default function Inicio({ locais = [], recuperar, nome, lista, carregar, abrir, duplicar, excluir, novo, novoFotos, novoCroqui, atual, continuar }) {
   const [busca, setBusca] = useState('');
   const toqueBusca = useRef(false);
   useEffect(() => { const a = document.activeElement; if (a && a.tagName === 'INPUT') a.blur(); window.scrollTo(0, 0); }, []);
@@ -117,6 +117,10 @@ export default function Inicio({ nome, lista, carregar, abrir, duplicar, excluir
 
       <section className="proj-sec">
         <div className="proj-cab">
+          {locais.length > 0 && <details className="recup"><summary>📱 {locais.length} {locais.length > 1 ? 'versões salvas' : 'versão salva'} só neste aparelho (não estão na nuvem)</summary>
+            <p className="muted small">Toque em Recuperar para abrir e salvar na nuvem como um projeto novo.</p>
+            {locais.map((p) => <div key={p.localId + p.salvoEm} className="recup-it"><span><b>{p.dados?.cliente || 'Sem nome'}</b> · {(p.dados?.croqui?.itens || []).length ? `croqui (${p.dados.croqui.itens.length} itens)` : ''}{Object.keys(p.model?.nodes || {}).length ? ` isométrico (${Object.keys(p.model.nodes).length} pontos)` : ''}<small className="muted"> · {String(p.salvoEm || '').slice(0, 16).replace('T', ' ')}</small></span><button onClick={() => recuperar(p)}>Recuperar</button></div>)}
+          </details>}
           <h2>Meus projetos</h2>
           <input type="search" name="busca-proj" autoComplete="off" autoCorrect="off" enterKeyHint="search" placeholder="🔎 Buscar por cliente, código ou endereço" value={busca}
             onPointerDown={() => { toqueBusca.current = true; }}

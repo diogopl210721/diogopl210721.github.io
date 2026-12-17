@@ -765,3 +765,4 @@ body.cq-cheia-on{overflow:hidden}
 .tb-ico{min-width:40px;height:38px;padding:0 10px;font-size:15px}
 .tb-ico.on{background:#0f2747;color:#fff}
 @media(max-width:700px){.app.foco .tabs button{font-size:9.6px;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis}}
+.recup{background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:8px 12px;margin-bottom:12px}.recup summary{cursor:pointer;font-weight:700;color:#9a3412}.recup-it{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #fed7aa;font-size:13.5px}.recup-it button{padding:6px 12px}

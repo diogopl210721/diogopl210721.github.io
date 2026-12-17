@@ -139,8 +139,9 @@ export default function App({ sessao }) {
   const flash = (m) => { setToast(m); setTimeout(() => setToast(''), 2600); };
 
   const [status, setStatus] = useState('salvo'); // salvo | pendente | salvando | local | erro
-  const ultimoSalvo = useRef(null), emVoo = useRef(false), idRef = useRef(proj.id);
-  idRef.current = proj.id || idRef.current;
+  // o id da nuvem fica preso ao projeto aberto (localId): um projeto novo nunca herda o id do anterior
+  const ultimoSalvo = useRef(null), emVoo = useRef(false), idRef = useRef(proj.id), idDe = useRef(proj.localId);
+  if (idDe.current !== proj.localId) { idDe.current = proj.localId; idRef.current = proj.id || null; } else if (proj.id) idRef.current = proj.id;
   const assinatura = (d, m) => JSON.stringify([d, m]);
   const salvar = async (silencioso = false) => {
     if (emVoo.current) { if (!silencioso) flash('Salvando…'); return; }
@@ -158,7 +159,8 @@ export default function App({ sessao }) {
     return () => clearTimeout(t);
   }, [dados, model]); // eslint-disable-line
   const salvarAgora = async (silencioso) => {
-    const payload = { ...proj, id: proj.id || idRef.current, model };
+    const local = proj.localId;
+    const payload = { ...proj, id: proj.id || (idDe.current === local ? idRef.current : null), model };
     const ass = assinatura(dados, model);
     setStatus('salvando');
     // local
@@ -174,11 +176,14 @@ export default function App({ sessao }) {
     let { data, error } = id ? await supa.from('iso_projetos').update(row).eq('id', id).select('id').maybeSingle() : { data: null, error: null };
     if (!error && !data) ({ data, error } = await supa.from('iso_projetos').insert(row).select('id').single());
     if (error) { setStatus(navigator.onLine === false ? 'local' : 'erro'); if (!silencioso) flash('Erro ao salvar na nuvem: ' + error.message); return; }
-    idRef.current = data.id; ultimoSalvo.current = ass;
-    if (proj.id !== data.id) setProj((p) => ({ ...p, id: data.id }));
+    if (idDe.current === local) idRef.current = data.id;
+    ultimoSalvo.current = ass;
+    setListaProj((l) => (l ? [{ id: data.id, dados, model, quando: row.updated_at, nuvem: true }, ...l.filter((x) => x.id !== data.id)] : l)); // a tela inicial já mostra o projeto salvo
+    if (proj.id !== data.id) setProj((p) => (p.localId === local ? { ...p, id: data.id } : p));
     setStatus('salvo');
     if (!silencioso) { flash('Projeto salvo na nuvem ✓'); carregarProjetos(); }
   };
+  useEffect(() => { if (tab === 'inicio' && status === 'pendente') salvar(true); }, [tab]); // eslint-disable-line
   useEffect(() => { const f = () => { if (status === 'local' || status === 'erro') salvar(true); }; window.addEventListener('online', f); return () => window.removeEventListener('online', f); }, [status]); // eslint-disable-line
 
   const abrir = (p) => {
@@ -219,11 +224,11 @@ export default function App({ sessao }) {
       </nav>
       <main>
         {avaliar && <AvaliarCentral dados={dados} setDados={setDados} onClose={() => setAvaliar(false)} onIniciarIso={(kit) => { setAvaliar(false); setTab('desenho'); setTimeout(() => window.dispatchEvent(new CustomEvent('inserir-central', { detail: kit })), 400); }} consumoKgh={(() => { try { return linhasConsumo(model, dados).somaKgh; } catch { return 0; } })()} />}
-        {tab === 'inicio' && <Inicio nome={session?.user?.user_metadata?.nome || dados.consultor} lista={listaProj} carregar={carregarProjetos} abrir={abrir}
+        {tab === 'inicio' && <Inicio locais={session && listaProj ? (() => { const nuvem = new Set(listaProj.map((x) => JSON.stringify([x.dados?.croqui || null, x.model?.nodes || {}]))); return LS.get('iso_projetos', []).filter((x) => ((x.dados?.croqui?.itens || []).length || Object.keys(x.model?.nodes || {}).length) && !nuvem.has(JSON.stringify([x.dados?.croqui || null, x.model?.nodes || {}]))).slice(0, 20); })() : []} recuperar={(p) => { abrir({ ...p, id: null, localId: 'L' + Date.now() }); ultimoSalvo.current = ''; /* força salvar na nuvem como novo */ }} nome={session?.user?.user_metadata?.nome || dados.consultor} lista={listaProj} carregar={carregarProjetos} abrir={abrir}
           duplicar={(p) => abrir({ ...p, id: null, localId: 'L' + Date.now(), dados: { ...p.dados, data: hoje() } })} excluir={excluirProjeto}
           novo={() => { const np = novoProjeto(); setProj(np); resetModel(np.model); setSel(null); setTab('dados'); }}
-          novoCroqui={() => { const np = novoProjeto(); setProj(np); resetModel(np.model); setSel(null); setTab('croqui'); }}
-          novoFotos={() => { const np = novoProjeto(); setProj(np); resetModel(np.model); setSel(null); setFotoPend(true); setTab('desenho'); }}
+          novoCroqui={() => { const np = novoProjeto(); ultimoSalvo.current = assinatura(np.dados, np.model); setStatus('salvo'); setProj(np); resetModel(np.model); setSel(null); setTab('croqui'); }}
+          novoFotos={() => { const np = novoProjeto(); ultimoSalvo.current = assinatura(np.dados, np.model); setStatus('salvo'); setProj(np); resetModel(np.model); setSel(null); setFotoPend(true); setTab('desenho'); }}
           atual={{ ...proj, model }} continuar={() => setTab(!Object.keys(model.nodes || {}).length && dados.croqui?.itens?.length ? 'croqui' : 'desenho')} />}
         {tab === 'dados' && <Dados dados={dados} setDados={setDados} setDiamAtual={setDiamAtual} session={session} abrir={abrir} irDesenho={() => setTab('desenho')} flash={flash} />}
         {tab === 'desenho' && (
