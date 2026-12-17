@@ -724,3 +724,44 @@ body.cq-cheia-on{overflow:hidden}
 .cq-pergunta div{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.cq-pergunta button{padding:8px 12px;font-size:13.5px;border-radius:10px}
 .cq-pergunta .link-btn{color:#bfdbfe;background:none;border:0;padding:4px 6px;font-size:12.5px}
 .cq-acoes button.on{background:#e0f2fe;border-color:#0369a1;color:#0c4a6e}
+/* croqui v3: só os ícones em cima, o resto em "Mais"; desenho ocupa a tela */
+.croqui-tab{display:flex;flex-direction:column;flex:1;min-height:0;padding:6px!important;overflow:hidden!important}
+.cqed{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
+.cqed>.cq-area{flex:1 1 auto;height:auto!important;min-height:260px}
+.aval-croqui .cqed>.cq-area{min-height:58vh}
+.cq-ferr{display:flex!important;flex-wrap:wrap;gap:4px!important;align-items:center}
+.cq-ferr button{width:40px;height:40px;padding:0!important;display:grid!important;place-items:center;border-radius:10px!important;flex:0 0 auto}
+.cq-ferr button svg{width:24px!important;height:24px!important}
+.cq-ferr-sep{flex:1}
+.cq-ferr-mais{color:#0f2a4a}.cq-ferr-mais.on{background:#0f2a4a!important;color:#fff}
+.cq-ferr-nome{position:absolute;pointer-events:none;display:none}
+.cq-alerta.flut{position:absolute;left:8px;bottom:8px;right:60px;font-size:12px;padding:6px 10px;z-index:1;box-shadow:0 4px 12px #0002}
+.cq-menu-bg{position:fixed;inset:0;background:#0f27473a;z-index:64}
+.cq-menu{position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);background:#f8fafc;z-index:65;box-shadow:-12px 0 30px #0f274740;padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;transform:translateX(105%);transition:transform .2s ease;padding-top:max(12px,env(safe-area-inset-top))}
+.cq-menu.aberto{transform:none}
+.cq-menu-top{display:flex;justify-content:space-between;align-items:center}.cq-menu-top b{font-size:17px;color:var(--navy)}.cq-menu-top button{padding:6px 12px}
+.cq-menu .cq-acoes{display:grid!important;grid-template-columns:1fr;gap:8px}.cq-menu .cq-acoes button{flex:none!important;text-align:left;padding:11px 12px}
+.cq-menu .cq-cli{flex-direction:column}.cq-menu .cq-cli input:first-child{flex:none}
+@media(max-width:700px){
+  .cq-ferr button{width:calc((100% - 28px) / 8);height:40px}
+  .cq-ferr-sep{display:none}
+  .cqed>.cq-area{height:auto!important}
+}
+/* modo foco: cabeçalho e abas finos no Desenho e no Croqui */
+.app.foco header{padding:4px 10px;padding-top:max(4px,env(safe-area-inset-top))}
+.app.foco .marca span{display:none}.app.foco .marca img{height:20px!important}
+.app.foco .head-actions button{padding:5px 10px;font-size:13px}
+.app.foco .tabs button{padding:6px 6px;font-size:13px}
+.app.foco .tabs .tab-ic{display:none!important}
+.app.foco .rodape{display:none}
+@media(max-width:700px){.app.foco .tabs button{padding:8px 0;font-size:11px}}
+/* isométrico: só o essencial à vista, o resto no ⋯ (em qualquer tela) */
+.toolbar .tb-mais-btn{display:inline-flex!important}.toolbar .tb-mais-btn.on{background:#0f2747;color:#fff}
+.toolbar .tb-sec{display:none!important;order:99;width:100%;flex-wrap:wrap;gap:6px;padding-top:4px;border-top:1px dashed var(--line)}
+.toolbar.mais .tb-sec{display:flex!important}
+.toolbar .tb-sec>*{order:0!important}
+.toolbar{flex-wrap:wrap;padding:5px 8px}
+.toolbar .btn-acao i{display:none}
+.tb-ico{min-width:40px;height:38px;padding:0 10px;font-size:15px}
+.tb-ico.on{background:#0f2747;color:#fff}
+@media(max-width:700px){.app.foco .tabs button{font-size:9.6px;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis}}

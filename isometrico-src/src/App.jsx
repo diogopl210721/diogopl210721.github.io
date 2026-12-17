@@ -194,7 +194,7 @@ export default function App({ sessao }) {
   const titulo = dados.cliente ? dados.cliente : 'Novo isométrico';
 
   return (
-    <div className="app">
+    <div className={`app${tab === 'desenho' || tab === 'croqui' ? ' foco' : ''}`}>
       {novaVersao && <div className="nova-versao">✨ Há uma versão nova do gerador. <button onClick={() => location.replace(location.pathname + '?v=' + Date.now())}>Atualizar agora</button><span className="muted small">(seu projeto fica salvo)</span></div>}
       <header>
         <div className="brand" onClick={() => setTab('inicio')} style={{ cursor: 'pointer' }} title="Início">

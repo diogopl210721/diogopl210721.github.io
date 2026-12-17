@@ -643,6 +643,8 @@ export default function Editor({ model, update, dados, sel, setSel, modoExistent
         <div className="tb-tubo" style={{ order: 2 }}><SeletorTubo value={diamAtual} onChange={setDiamAtual} /></div>
         <button className="btn-acao" style={{ order: 2 }} onClick={() => update.undo()} title="Desfazer" aria-label="Desfazer"><span>↶</span><i> Desfazer</i></button>
         <button className="btn-acao" style={{ order: 2 }} onClick={() => update.redo()} title="Refazer" aria-label="Refazer"><span>↷</span><i> Refazer</i></button>
+        <button className={'tb-ico' + (novaCentral ? ' on' : '')} style={{ order: 3 }} onClick={() => { setNovaCentral(true); setTbMais(false); }} title="Configurar e inserir a central de GLP" aria-label="Central"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="9" width="18" height="11" rx="1" fill="#b45309" /><rect x="4.5" y="10.5" width="15" height="8" fill="#f1f5f9" /><circle cx="8.5" cy="14.5" r="3" fill="#fff" stroke="#64748b" /><circle cx="15.5" cy="14.5" r="3" fill="#fff" stroke="#64748b" /><circle cx="8.5" cy="14.5" r="1" fill="#e30613" /><circle cx="15.5" cy="14.5" r="1" fill="#e30613" /></svg></button>
+        <button className="tb-ico" style={{ order: 3 }} onClick={() => { fit(); setTbMais(false); }} title="Ver o desenho inteiro" aria-label="Ver tudo">⤢</button>
         <button className={'tb-mais-btn' + (tbMais ? ' on' : '')} style={{ order: 10 }} onClick={() => setTbMais(!tbMais)} aria-label="Mais ferramentas">⋯</button>
         <div className="tb-sec">
           <div className="seg-toggle" style={{ order: 1 }}>
@@ -659,11 +661,9 @@ export default function Editor({ model, update, dados, sel, setSel, modoExistent
             <button onClick={novoPonto} title="Começar outro isométrico nesta mesma prancha">＋ Novo ponto</button>
           </div>
           <button style={{ order: 4 }} className={inicio ? 'on' : ''} onClick={() => { setInicio(!inicio); setTbMais(false); }} title="Começar um trecho solto (ex.: rede existente separada)">＋ Novo início</button>
-          <button style={{ order: 5 }} className={novaCentral ? 'on' : ''} onClick={() => { setNovaCentral(true); setTbMais(false); }} title="Configurar e inserir a central de GLP">▭ Central</button>
           <button style={{ order: 6 }} className={digitar ? 'on' : ''} onClick={() => setDigitar(!digitar)} title="Pedir a medida digitada ao soltar o trecho">⌨ Digitar</button>
           <button style={{ order: 6 }} onClick={() => { setFoto(true); setTbMais(false); }} title="Levantamento com fotos">📷 Fotos</button>
           <button style={{ order: 5 }} onClick={() => { setKitTom(true); setTbMais(false); }} title="Kit tomada de abastecimento a distância (rede líquida)">⛽ Kit tomada</button>
-          <button style={{ order: 9 }} className="btn-acao" onClick={() => { fit(); setTbMais(false); }} title="Ver o desenho inteiro"><span>⤢</span> Ver tudo</button>
         </div>
       </div>
       <div className="canvas-wrap">

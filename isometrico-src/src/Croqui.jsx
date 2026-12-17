@@ -473,7 +473,8 @@ export const CroquiFolha = forwardRef(function CroquiFolha({ croqui, dados }, re
 });
 
 // ── editor
-export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPadrao, aoAbrirFolha, rotuloFolha = '📄 Folha do croqui' }) {
+export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPadrao, aoAbrirFolha, rotuloFolha = '📄 Folha do croqui', extraTopo = null }) {
+  const [menu, setMenu] = useState(false);
   const croqui = cq0 || { itens: [] };
   const itens = croqui.itens || [];
   const [ferr, setFerr] = useState('sel');
@@ -616,7 +617,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
       const novos = (data.itens || []).map((x) => doIA(x)).filter(Boolean);
       if (!novos.length) throw new Error('A IA não achou elementos no desenho.');
       salvar((cq) => ({ ...cq, itens: [...(cq.itens || []).filter((i) => i.daFoto), ...novos], obs: data.observacoes ? data.observacoes : cq.obs }));
-      setIa({ ok: `${novos.length} elementos montados a partir do desenho. Confira as medidas.` }); setPainel(null); setTimeout(enquadrar, 50);
+      setIa({ ok: `${novos.length} elementos montados a partir do desenho. Confira as medidas.` }); setPainel(null); setMenu(false); setTimeout(enquadrar, 50);
     } catch (e) { setIa({ erro: e.message }); }
   };
   const iaObs = async () => {
@@ -630,7 +631,8 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   };
 
   const grade = []; { const step = V[2] > 120 ? 10 : V[2] > 50 ? 5 : 1; const x0 = Math.floor(V[0] / step) * step, y0 = Math.floor(V[1] / step) * step; for (let x = x0; x < V[0] + V[2]; x += step) grade.push(<line key={'x' + x} x1={x} y1={V[1]} x2={x} y2={V[1] + V[2] * 2} stroke={x % (step * 5) === 0 ? '#cbd5e1' : '#e2e8f0'} strokeWidth={V[2] / 900} />); for (let y = y0; y < V[1] + V[2] * 2; y += step) grade.push(<line key={'y' + y} x1={V[0]} y1={y} x2={V[0] + V[2]} y2={y} stroke={y % (step * 5) === 0 ? '#cbd5e1' : '#e2e8f0'} strokeWidth={V[2] / 900} />); }
-  const hs = V[2] / 42; // tamanho das alças
+  const grosso = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  const hs = (grosso ? 11 : 7) / ((wrap.current?.clientWidth || 800) / V[2]); // tamanho das alças em pixels fixos
   const pxm = (wrap.current?.clientWidth || 800) / V[2], fsEd = Math.min(3, Math.max(1, 10 / (0.45 * pxm)));
   const giro = it && !it.pts && !it.auto ? (() => { const S = it.t === 'simb' ? SIMBOLOS[it.k] : null, hh = it.h || S?.h || 0.6, kS = S && it.k !== 'bobtail' ? Math.max(1, (0.55 * fsEd) / Math.max(S.w, S.h)) : 1, dd = (hh * kS) / 2 + hs * 3, an = ((it.rot || 0) * Math.PI) / 180; return [it.x + Math.sin(an) * dd, it.y - Math.cos(an) * dd]; })() : null;
   const alcas = it && ferr === 'sel' && !it.auto ? (it.pts ? it.pts.map((p, i) => <circle key={i} data-h={'p' + i} cx={p[0]} cy={p[1]} r={hs} fill="#fff" stroke="#2563eb" strokeWidth={hs / 3} />) : [
@@ -645,7 +647,12 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
   return (
     <div className={`cqed${cheia ? ' cheia' : ''}`}>
       {cheia && <div className="cq-cheia-top"><b>🗺️ Croqui</b><span className="muted small">{dica}</span><button className="primary" onClick={() => { setCheia(false); setTimeout(enquadrar, 60); }}>✓ Sair</button></div>}
-      <div className="cq-ferr">{FERR.map(([k, nm]) => <button key={k} className={ferr === k ? 'on' : ''} onClick={() => { setFerr(k); setSel(null); setEditTxt(null); setCalib(null); setPainel(k === 'simb' ? 'simb' : painel === 'simb' ? null : painel); }}><Ic n={k} s={26} /><span>{nm}</span></button>)}</div>
+      <div className="cq-ferr">{FERR.map(([k, nm]) => <button key={k} title={nm} aria-label={nm} className={ferr === k ? 'on' : ''} onClick={() => { setFerr(k); setSel(null); setEditTxt(null); setCalib(null); setMenu(false); setPainel(k === 'simb' ? 'simb' : painel === 'simb' ? null : painel); }}><Ic n={k} s={24} /></button>)}
+        <span className="cq-ferr-sep" />
+        {aoAbrirFolha && <button title={rotuloFolha} aria-label="Folha" className="cq-ferr-folha" onClick={aoAbrirFolha}><svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 2h9l5 5v15H6z" fill="#fff" stroke="#0f2a4a" strokeWidth="1.6" strokeLinejoin="round" /><path d="M15 2v5h5" fill="none" stroke="#0f2a4a" strokeWidth="1.6" /><path d="M9 12h8M9 15h8M9 18h5" stroke="#e30613" strokeWidth="1.6" /></svg></button>}
+        <button title="Mais opções: cliente, medidas, modelos, fundo, observações" aria-label="Mais" className={'cq-ferr-mais' + (menu ? ' on' : '')} onClick={() => { setMenu(!menu); setPainel(painel === 'simb' ? null : painel); }}><svg viewBox="0 0 24 24" width="24" height="24"><circle cx="5" cy="12" r="2.2" fill="currentColor" /><circle cx="12" cy="12" r="2.2" fill="currentColor" /><circle cx="19" cy="12" r="2.2" fill="currentColor" /></svg></button>
+      </div>
+      {(() => { const nm = FERR.find(([k]) => k === ferr)?.[1]; return ferr !== 'sel' && <div className="cq-ferr-nome">{nm}</div>; })()}
       {ferr === 'piso' && <div className="cq-sub"><span>Tipo do piso:</span>{Object.entries(TEXTURAS).map(([k, t]) => <button key={k} className={texPiso === k ? 'on' : ''} onClick={() => setTexPiso(k)}><svg width="22" height="22" viewBox="0 0 1.2 1.2"><Defs /><rect width="1.2" height="1.2" rx="0.15" fill={`url(#cq-${k})`} /></svg>{t}</button>)}</div>}
       {painel === 'simb' && <div className="cq-simb">{Object.entries(GRUPOS_SIMB).map(([g, gn]) => <div key={g} className="cq-simb-g"><span>{gn}</span><div>{Object.entries(SIMBOLOS).filter(([k, x]) => x.g === g && k !== 'bobtail').map(([k, x]) => <button key={k} className={simb === k ? 'on' : ''} onClick={() => { setSimb(k); setFerr('simb'); setPainel(null); }}><svg viewBox="-0.6 -0.6 1.2 1.2" width="30" height="30"><Defs /><g transform={`scale(${0.9 / Math.max(x.w, x.h, 0.5)})`}><SimboloDesenho k={k} w={x.w} h={x.h} /></g></svg><small>{x.nome}{x.req ? ` · ${String(TIPOS_OBJ[x.req].req).replace('.', ',')} m` : ''}</small></button>)}</div></div>)}</div>}
       {ferr === 'divisa' && <div className="cq-sub"><span>Tipo de linha:</span>{Object.entries(LINHAS).map(([k, x]) => <button key={k} className={estDiv === k ? 'on' : ''} onClick={() => setEstDiv(k)}><svg width="26" height="14" viewBox="0 0 6 3"><Defs /><Item it={{ id: 'x', t: 'divisa', estilo: k, nome: '', pts: [[0.3, 1.5], [5.7, 1.5]] }} /></svg>{x.nome}{x.req ? ` · ${String(x.req).replace('.', ',')} m` : ''}</button>)}</div>}
@@ -664,6 +671,7 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
         </svg>
         <div className="cq-zoom"><button onClick={() => setVb([V[0] + V[2] * 0.1, V[1] + V[2] * asp * 0.1, V[2] * 0.8])}>＋</button><button onClick={() => setVb([V[0] - V[2] * 0.125, V[1] - V[2] * asp * 0.125, V[2] * 1.25])}>−</button><button title="Ver tudo" onClick={enquadrar}>⤢</button><button title="Desfazer" disabled={!hist.length} onClick={desfazer}>↶</button>{!cheia && <button className="cq-btn-cheia" title="Tela cheia" onClick={() => { setCheia(true); setTimeout(enquadrar, 180); }}>⛶</button>}</div>
         {!editTxt && !cheia && !pergunta && <div className="cq-dica">{dica}</div>}
+        {cf.length > 0 && !it && !pergunta && !editTxt && <div className="cq-alerta flut">⚠ Afastamento: {cf.map((c) => `${c.nome} a ${fmt(c.d, 1)} m da central (mín. ${fmt(c.req, 1)} m)`).join(' · ')}</div>}
         {pergunta && !editTxt && <div className="cq-pergunta" onPointerDown={(e) => e.stopPropagation()}>
           <span>📏 {pergunta.tipo === 'central' ? `Colocar as cotas da central (largura, profundidade${pergunta.n > 2 ? ` e distância até ${pergunta.n - 2} ${pergunta.n - 2 > 1 ? 'itens próximos' : 'item próximo'}` : ''})?` : `Cotar a distância até a central${pergunta.d != null ? ` (${fmt(pergunta.d, 2)} m)` : ''}?`}</span>
           <div><button className="primary" onClick={() => aceitarCota(false)}>✓ Cotar</button><button onClick={() => aceitarCota(true)}>Sempre</button><button onClick={() => setPergunta(null)}>Agora não</button><button className="link-btn" onClick={() => { setPergunta(null); salvar((cq) => ({ ...cq, cotaAuto: 'nunca' }), true); }}>Nunca perguntar</button></div>
@@ -676,30 +684,34 @@ export default function CroquiEditor({ croqui: cq0, setCroqui, dados, centralPad
           {(it.w || it.t === 'texto' || it.t === 'simb') && <button onClick={() => mudar({ rot: ((it.rot || 0) + 90) % 360 })} title="Girar 90°">⟳</button>}
           <button onClick={() => { const id = uid(); setItens((l) => [...l, { ...it, id, ...(it.pts ? { pts: it.pts.map((p) => [p[0] + 1, p[1] + 1]) } : { x: it.x + 1, y: it.y + 1 }) }]); setSel(id); }} title="Duplicar">⧉</button>
           <button className="perigo" onClick={() => { setItens((l) => l.filter((i) => i.id !== sel)); setSel(null); }} title="Apagar">🗑</button>
-          <button onClick={() => (cheia ? setMais((v) => !v) : painelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }))} title="Mais opções">⚙</button>
+          <button onClick={() => setMais((v) => !v)} title="Mais opções do item">⚙</button>
         </div>}
         {editTxt && itens.find((i) => i.id === editTxt.id) && <EditaTexto it={itens.find((i) => i.id === editTxt.id)} novo={editTxt.novo} fechar={(vals) => { const alvo = itens.find((i) => i.id === editTxt.id); setEditTxt(null); if (!vals) { if (editTxt.novo && !alvo.nome) setItens((l) => l.filter((i) => i.id !== alvo.id), true); return; } if (alvo.t === 'texto' && !vals.nome) { setItens((l) => l.filter((i) => i.id !== alvo.id)); setSel(null); return; } setItens((l) => l.map((i) => (i.id === alvo.id ? { ...i, ...vals } : i))); }} />}
       </div>
       {calib?.b && <div className="cq-prop"><label>Medida real entre os dois pontos (m)<input inputMode="decimal" autoFocus onKeyDown={(e) => { if (e.key === 'Enter') aplicarCalib(num(e.target.value)); }} onBlur={(e) => num(e.target.value) > 0 && aplicarCalib(num(e.target.value))} placeholder="ex.: 12" /></label><button onClick={() => setCalib(null)}>Cancelar</button></div>}
-      {it && !calib && (!cheia || mais) && <div ref={painelRef} className={cheia ? 'cq-sheet' : ''}>{cheia && <button className="cq-sheet-x" onClick={() => setMais(false)}>✕ Fechar</button>}<PainelItem it={it} mudar={mudar} apagar={() => { setItens((l) => l.filter((i) => i.id !== sel)); setSel(null); }} duplicar={() => { const id = uid(); setItens((l) => [...l, { ...it, id, ...(it.pts ? { pts: it.pts.map((p) => [p[0] + 1, p[1] + 1]) } : { x: it.x + 1, y: it.y + 1 }) }]); setSel(id); }} conflito={cf.filter((c) => c.id === it.id)} /></div>}
-      {cf.length > 0 && !it && <div className="cq-alerta">⚠ Afastamento: {cf.map((c) => `${c.nome} a ${fmt(c.d, 1)} m da central (mín. ${fmt(c.req, 1)} m)`).join(' · ')}</div>}
+      {it && !calib && mais && <div ref={painelRef} className="cq-sheet"><button className="cq-sheet-x" onClick={() => setMais(false)}>✕ Fechar</button><PainelItem it={it} mudar={mudar} apagar={() => { setItens((l) => l.filter((i) => i.id !== sel)); setSel(null); }} duplicar={() => { const id = uid(); setItens((l) => [...l, { ...it, id, ...(it.pts ? { pts: it.pts.map((p) => [p[0] + 1, p[1] + 1]) } : { x: it.x + 1, y: it.y + 1 }) }]); setSel(id); }} conflito={cf.filter((c) => c.id === it.id)} /></div>}
+      {menu && <div className="cq-menu-bg" onClick={() => setMenu(false)} />}
+      <div className={'cq-menu' + (menu ? ' aberto' : '')}>
+      <div className="cq-menu-top"><b>Mais opções</b><button onClick={() => setMenu(false)}>✕</button></div>
+      {extraTopo}
       <div className="cq-acoes">
         <button className={croqui.medidas ? 'on' : ''} onClick={() => salvar((cq) => ({ ...cq, medidas: !cq.medidas }))}>📏 Medidas {croqui.medidas ? 'ligadas' : 'desligadas'}</button>
         <button onClick={() => salvar((cq) => ({ ...cq, cotaAuto: !cq.cotaAuto ? 'sempre' : cq.cotaAuto === 'sempre' ? 'nunca' : undefined }))}>↔️ Cotas até a central: {!croqui.cotaAuto ? 'perguntar' : croqui.cotaAuto === 'sempre' ? 'sempre' : 'nunca'}</button>
         <button onClick={() => setPainel(painel === 'modelos' ? null : 'modelos')}>📋 Modelos</button>
         <button onClick={() => setPainel(painel === 'fundo' ? null : 'fundo')}>🗺 Fundo / satélite</button>
         <button onClick={() => setPainel(painel === 'ia' ? null : 'ia')}>🤖 Foto do rascunho</button>
-        {aoAbrirFolha && <button className="primary" onClick={aoAbrirFolha}>{rotuloFolha}</button>}
+        {aoAbrirFolha && <button className="primary" onClick={() => { setMenu(false); aoAbrirFolha(); }}>{rotuloFolha}</button>}
       </div>
-      {painel === 'modelos' && <div className="cq-painel"><p className="sug">Comece de um modelo e ajuste. {itens.length ? 'O que já está desenhado é substituído (a central fica).' : ''}</p><div className="cq-grid">{Object.entries(MODELOS).map(([k, m]) => <button key={k} onClick={() => { salvar((cq) => ({ ...cq, itens: [...(cq.itens || []).filter((i) => i.t === 'central' || i.daFoto), ...m.itens()] })); setPainel(null); setTimeout(enquadrar, 30); }}>{m.nome}</button>)}</div></div>}
+      {painel === 'modelos' && <div className="cq-painel"><p className="sug">Comece de um modelo e ajuste. {itens.length ? 'O que já está desenhado é substituído (a central fica).' : ''}</p><div className="cq-grid">{Object.entries(MODELOS).map(([k, m]) => <button key={k} onClick={() => { salvar((cq) => ({ ...cq, itens: [...(cq.itens || []).filter((i) => i.t === 'central' || i.daFoto), ...m.itens()] })); setPainel(null); setMenu(false); setTimeout(enquadrar, 30); }}>{m.nome}</button>)}</div></div>}
       {painel === 'fundo' && <div className="cq-painel"><p className="sug">Coloque por baixo um <b>print do Google Maps / satélite</b> ou uma foto de cima do terreno e desenhe por cima. Depois marque uma medida conhecida para acertar a escala.</p>
-        <label className="primary wide foto-btn">🖼 Escolher imagem<input type="file" accept="image/*" onChange={(e) => { if (e.target.files[0]) fundoArq(e.target.files[0]); e.target.value = ''; setPainel(null); }} /></label>
-        {f && <><label>Transparência<input type="range" min="0.15" max="1" step="0.05" value={f.opac ?? 0.6} onChange={(e) => salvar((cq) => ({ ...cq, fundo: { ...cq.fundo, opac: +e.target.value } }), true)} /></label><div className="row-btns"><button onClick={() => { setCalib({}); setPainel(null); }}>📏 Acertar a escala</button><button onClick={() => salvar((cq) => ({ ...cq, fundo: null }))}>🗑 Tirar o fundo</button></div></>}</div>}
+        <label className="primary wide foto-btn">🖼 Escolher imagem<input type="file" accept="image/*" onChange={(e) => { if (e.target.files[0]) fundoArq(e.target.files[0]); e.target.value = ''; setPainel(null); setMenu(false); }} /></label>
+        {f && <><label>Transparência<input type="range" min="0.15" max="1" step="0.05" value={f.opac ?? 0.6} onChange={(e) => salvar((cq) => ({ ...cq, fundo: { ...cq.fundo, opac: +e.target.value } }), true)} /></label><div className="row-btns"><button onClick={() => { setCalib({}); setPainel(null); setMenu(false); }}>📏 Acertar a escala</button><button onClick={() => salvar((cq) => ({ ...cq, fundo: null }))}>🗑 Tirar o fundo</button></div></>}</div>}
       {painel === 'ia' && <div className="cq-painel"><p className="sug">Tire foto do croqui feito à mão (ou de um croqui antigo). A IA monta os elementos editáveis em metros.</p>
         <label className="primary wide foto-btn">{ia.carregando === true ? '⏳ Lendo o desenho…' : '📷 Foto do rascunho'}<input type="file" accept="image/*" disabled={ia.carregando} onChange={(e) => { if (e.target.files[0]) iaRascunho(e.target.files[0]); e.target.value = ''; }} /></label></div>}
       {ia.erro && <div className="mp-te">{ia.erro}</div>}{ia.ok && <div className="ok-box">✓ {ia.ok}</div>}
       <div className="cq-obs"><div className="cq-obs-top"><b>Observações da folha</b><span><button className="link-btn" onClick={() => salvar((cq) => ({ ...cq, obs: undefined }))}>↺ automático</button><button className="link-btn" disabled={ia.carregando === 'obs'} onClick={iaObs}>{ia.carregando === 'obs' ? '⏳' : '🤖'} Melhorar com IA</button></span></div>
         <textarea rows={5} value={croqui.obs ?? obsAutomatica(dados, itens)} onChange={(e) => salvar((cq) => ({ ...cq, obs: e.target.value }), true)} /></div>
+      </div>
     </div>
   );
 }
@@ -782,7 +794,7 @@ export function CroquiAba({ dados, setDados, model, flash, cenDoKit }) {
       <div className="sheet-wrap"><CroquiFolha ref={ref} croqui={cq} dados={dados} /></div>
     </div>
   );
-  return <div className="croqui-tab"><div className="cq-cli"><input placeholder="Cliente" value={dados.cliente || ''} onChange={(e) => setDados({ cliente: e.target.value })} /><input placeholder="Endereço" value={dados.endereco || ''} onChange={(e) => setDados({ endereco: e.target.value })} /></div><CroquiEditor croqui={cq} setCroqui={setCq} dados={dados} centralPadrao={cen} aoAbrirFolha={() => setFolha(true)} /></div>;
+  return <div className="croqui-tab"><CroquiEditor extraTopo={<div className="cq-cli"><small className="muted">Cliente e endereço (saem na folha)</small><input placeholder="Cliente" value={dados.cliente || ''} onChange={(e) => setDados({ cliente: e.target.value })} /><input placeholder="Endereço" value={dados.endereco || ''} onChange={(e) => setDados({ endereco: e.target.value })} /></div>}  croqui={cq} setCroqui={setCq} dados={dados} centralPadrao={cen} aoAbrirFolha={() => setFolha(true)} /></div>;
 }
 
 // miniatura para a lista de projetos
