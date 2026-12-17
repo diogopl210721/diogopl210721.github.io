@@ -711,3 +711,11 @@ body.cq-cheia-on{overflow:hidden}
   .cq-selbar b{display:none}.cq-selbar button{padding:5px 8px;font-size:13px;min-width:34px;border-radius:9px}
   .cq-dica{font-size:10.5px;padding:4px 8px;left:6px;bottom:6px}
 }
+.cq-simb{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow-y:auto}
+.cq-simb-g>span{display:block;font-size:11.5px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.4px;margin:2px 0 4px}
+.cq-simb-g>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:6px}
+.cq-simb-g button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px!important;background:#fff}
+.cq-simb-g button small{font-size:10.5px;line-height:1.15;text-align:center;color:#334155;font-weight:600}
+.cq-simb-g button.on{outline:2px solid #0f2a4a}
+.cq-cor{display:inline-block;width:14px;height:14px;border-radius:4px;border:2px solid;vertical-align:-2px;margin-right:2px}
+.cq-simb-g>div{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}.cq-simb-g button small{white-space:normal;overflow-wrap:anywhere}

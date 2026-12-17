@@ -250,7 +250,7 @@ export function Rede({ model: model0, pontos, pos, T, sel, fontScale = 1, mostra
         const v0 = segDir(model, ls[0]), d = ls[0].b === id ? v0 : v0.map((q) => -q), q = pj(d);
         let k = 0; const at = (kk) => [c0[0] + q[0] * kk, c0[1] + q[1] * kk];
         let dirAtual = d;
-        const G = r * 3.6;
+        const G = r * 0.35; // peças rosqueadas uma na outra
         extras.forEach((pc, i) => {
           const f = pc.desenho, qa = pj(dirAtual), atA = (kk) => [c0[0] + qa[0] * kk, c0[1] + qa[1] * kk];
           if (f === 'cotovelo') { const DV = { '+x': [1, 0, 0], '-x': [-1, 0, 0], '+y': [0, 1, 0], '-y': [0, -1, 0], '+z': [0, 0, 1], '-z': [0, 0, -1] }; const nd = DV[pc.dir] && Math.abs(DV[pc.dir][0] * dirAtual[0] + DV[pc.dir][1] * dirAtual[1] + DV[pc.dir][2] * dirAtual[2]) < 0.5 ? DV[pc.dir] : Math.abs(dirAtual[2]) > 0.5 ? [1, 0, 0] : [0, 0, -1]; const pc0 = atA(k + r * 1.2); els.push(<Cotovelo key={'xc' + id + i} p={pc0} d1={dirAtual.map((v) => -v)} d2={nd} r={r} mat="ferro" />); dirAtual = nd; const q2 = pj(nd); c0[0] = pc0[0]; c0[1] = pc0[1]; k = r * 1.4; void q2; return; }
@@ -350,11 +350,11 @@ export function Rede({ model: model0, pontos, pos, T, sel, fontScale = 1, mostra
         if (conCod) { const q = pj(dV); els.push(<Adaptador key={'cn' + id} p={[p[0] + q[0] * baseTe, p[1] + q[1] * baseTe]} d={dV} r={r} femea={/F[ÊE]MEA/i.test(descOf(conCod))} />); }
         const comValv = !n.semValv, comFlex = n.flex ?? !!n.aparelho;
         const regP = regulaPonto(n, ZP.porNo[id]);
-        // montagem "explodida" (didática): cada peça separada por um niple aparente, para ler peça por peça
-        const G = r * 4;
+        // montagem real: as peças rosqueadas uma na outra (só um filete de rosca aparente entre elas); os números identificam cada peça
+        const G = r * 0.35;
         const vc = atV(dV, G + r * 3.4), fimV = comValv ? G + r * 6.8 : 0;
-        const regC = fimV + G + r * 3.4, saidaV = atV(dV, (regP ? regC + r * 3.6 : fimV) + G * 0.8);
-        els.push(<Tubo key={'nip' + id} a={atV(dV, -r * 0.6)} b={saidaV} r={r * 0.55} mat="ferro" />);
+        const regC = fimV + G + r * 3.4, saidaV = atV(dV, (regP ? regC + r * 3.6 : fimV) + (comFlex ? r * 0.8 : 0));
+        if (regP || comFlex) els.push(<Tubo key={'nip' + id} a={atV(dV, fimV - r * 0.4)} b={saidaV} r={r * 0.55} mat="ferro" />);
         if (regP) {
           const E = EQUIPAMENTOS.regulador, q = atV(dV, regC);
           els.push(<E.C key={'rp' + id} p={q} s={r * 2.1} d={dV} cor={corRegulador(descOf(typeof regP === 'string' ? regP : regP?.cod || ''))} />);
@@ -378,8 +378,8 @@ export function Rede({ model: model0, pontos, pos, T, sel, fontScale = 1, mostra
         } else if (A) {
           { const q = atV(dV, fimV + G + r * 2); g.push(<g key="ap" data-ap={id} style={{ cursor: 'move' }}><A.C p={[q[0] + off[0], q[1] + off[1]]} s={s} bocas={n.bocas} dupla={n.dupla} nome={n.apNome} /></g>); }
         } else {
-          if (n.plugCod !== '-') { g.push(<Plugue key="pl" p={atV(dV, fimV + G * 0.9)} d={dV} r={r} />); rot.push([atV(dV, fimV + G * 0.9), 'Plugue']); }
-          pontosVermelhos[id] = atV(dV, fimV + G * 0.9 + r * 2.2);
+          if (n.plugCod !== '-') { g.push(<Plugue key="pl" p={atV(dV, fimV + r * 0.5)} d={dV} r={r} />); rot.push([atV(dV, fimV + r * 0.5), 'Plugue']); }
+          pontosVermelhos[id] = atV(dV, fimV + r * 2.6);
         }
         els.push(<g key={'f' + id}>{g}</g>);
         // ponto selecionado: cada peça ganha número e nome (leitura didática da montagem)
