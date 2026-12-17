@@ -170,8 +170,9 @@ export default function App({ sessao }) {
     if (!session) { ultimoSalvo.current = ass; setStatus('local'); if (!silencioso) flash('Salvo neste aparelho. Entre na conta para salvar na nuvem.'); return; }
     const row = { cliente: dados.cliente, codigo: dados.codigo, dados, desenho: model, updated_at: new Date().toISOString() };
     const id = payload.id;
-    const q = id ? supa.from('iso_projetos').update(row).eq('id', id).select('id').single() : supa.from('iso_projetos').insert(row).select('id').single();
-    const { data, error } = await q;
+    // se o projeto não existe mais na nuvem (apagado ou de outra conta), salva como projeto novo em vez de dar erro
+    let { data, error } = id ? await supa.from('iso_projetos').update(row).eq('id', id).select('id').maybeSingle() : { data: null, error: null };
+    if (!error && !data) ({ data, error } = await supa.from('iso_projetos').insert(row).select('id').single());
     if (error) { setStatus(navigator.onLine === false ? 'local' : 'erro'); if (!silencioso) flash('Erro ao salvar na nuvem: ' + error.message); return; }
     idRef.current = data.id; ultimoSalvo.current = ass;
     if (proj.id !== data.id) setProj((p) => ({ ...p, id: data.id }));
