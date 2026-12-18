@@ -2,7 +2,7 @@ import { hashModelo } from './geometry.js';
 import React, { forwardRef, useRef, useLayoutEffect, useState } from 'react';
 import { DIRS as DIRS3, suportesSeg, infoMedidores, zonasPressao, regulaPonto, descOf, conectoresFaltando, teRoscaCentral, layout, layout3, segLen, segDir, fmtM, C30, proj as proj3, pontosCentrais, origemCentral, registrarExtCentral } from './geometry.js';
 import { ehTransicao, rotuloTubo, NOME_CURTO } from './rules.js';
-import { corRegulador, entradaAparelho, DefsPecas, Adaptador, Tubo, Anel, Cotovelo, Te, Luva, Plugue, Valvula, Flexivel, pj, APARELHOS, EQUIPAMENTOS, Recipiente, TANQUES, Filtro, Vaporizador, Pigtail, Manometro, Cantoneira, Extintor, FiltroVaso, ByPass, PitStop, Bloqueador, COR_TUBO, NOME_COR } from './Pecas3D.jsx';
+import { VALV_L, corRegulador, entradaAparelho, DefsPecas, Adaptador, Tubo, Anel, Cotovelo, Te, Luva, Plugue, Valvula, Flexivel, pj, APARELHOS, EQUIPAMENTOS, Recipiente, TANQUES, Filtro, Vaporizador, Pigtail, Manometro, Cantoneira, Extintor, FiltroVaso, ByPass, PitStop, Bloqueador, COR_TUBO, NOME_COR } from './Pecas3D.jsx';
 import { LOGO, LOGO_W, LOGO_H } from './logo.js';
 import { montarCentral } from './centralPecas.js';
 import { registrarMontarCentral, tituloGrupo } from './geometry.js';
@@ -255,7 +255,7 @@ export function Rede({ model: model0, pontos, pos, T, sel, fontScale = 1, mostra
           const f = pc.desenho, qa = pj(dirAtual), atA = (kk) => [c0[0] + qa[0] * kk, c0[1] + qa[1] * kk];
           if (f === 'cotovelo') { const DV = { '+x': [1, 0, 0], '-x': [-1, 0, 0], '+y': [0, 1, 0], '-y': [0, -1, 0], '+z': [0, 0, 1], '-z': [0, 0, -1] }; const nd = DV[pc.dir] && Math.abs(DV[pc.dir][0] * dirAtual[0] + DV[pc.dir][1] * dirAtual[1] + DV[pc.dir][2] * dirAtual[2]) < 0.5 ? DV[pc.dir] : Math.abs(dirAtual[2]) > 0.5 ? [1, 0, 0] : [0, 0, -1]; const pc0 = atA(k + r * 1.2); els.push(<Cotovelo key={'xc' + id + i} p={pc0} d1={dirAtual.map((v) => -v)} d2={nd} r={r} mat="ferro" />); dirAtual = nd; const q2 = pj(nd); c0[0] = pc0[0]; c0[1] = pc0[1]; k = r * 1.4; void q2; return; }
           if (i > 0 && f !== 'flexivel' && f !== 'cotovelo') { els.push(<Tubo key={'xn' + id + i} a={atA(k - r * 0.4)} b={atA(k + G + r * 0.4)} r={r * 0.55} mat="ferro" />); k += G; }
-          const L = f === 'regulador' ? r * 9 : f === 'flexivel' ? r * 10 : f === 'tampao' ? r * 2 : f === 'valvula' || f === 'p13' ? r * 6.8 : r * 3.4, cc = atA(k + L / 2);
+          const L = f === 'regulador' ? r * 9 : f === 'flexivel' ? r * 10 : f === 'tampao' ? r * 2 : f === 'valvula' || f === 'p13' ? r * VALV_L * 2 : r * 3.4, cc = atA(k + L / 2);
           if (f === 'valvula') els.push(<Valvula key={'xv' + id + i} p={cc} d={dirAtual} r={r} />);
           else if (f === 'p13') els.push(<Valvula key={'xv' + id + i} p={cc} d={dirAtual} r={r} tipo="p13" />);
           else if (f === 'tampao') els.push(<Plugue key={'xp' + id + i} p={atA(k + r)} d={dirAtual} r={r} />);
@@ -320,14 +320,14 @@ export function Rede({ model: model0, pontos, pos, T, sel, fontScale = 1, mostra
       const at = (d, k) => { const q = pj(d); return [p[0] + q[0] * k, p[1] + q[1] * k]; };
       const s = r0 * 2.7; // escala dos aparelhos
       const fN = famS((inc[id] || [])[0] || {});
-      const rPt = Math.max(r, r0 * 1.3); // peças do ponto um pouco maiores que o tubo, para ler cada uma
+      const rPt = r; // peças do ponto no tamanho do tubo (discretas)
       const matConex = pc.mat || matDe(fN);
       if (pc.rosca) els.push(<Adaptador key={'ad' + id} p={at(pc.rosca.d, pc.k === 'te' ? r * 2.6 : r * 2.4)} d={pc.rosca.d} r={r} femea={!pc.rosca.femea} />);
       if (pc.k === 'cotovelo') els.push(<Cotovelo key={'f' + id} p={p} d1={pc.d1} d2={pc.d2} r={r} mat={matConex} raio={fN === 'aco_solda' ? 3.6 : 2.4} bolsa={fN !== 'aco_solda' && fN !== 'pead'} />);
       else if (pc.k === 'te') els.push(<g key={'f' + id}><Te p={p} dm={pc.dm} db={pc.db} r={r} mat={matConex} />{(pc.trans || []).map((d, i) => <Luva key={i} p={at(d, r * 4.6)} d={d} r={r} mat="latao" />)}</g>);
       else if (pc.k === 'luva') els.push(<Luva key={'f' + id} p={p} d={pc.d} r={r} mat={matConex} uniao={pc.trans} />);
       else if (pc.k === 'valv') els.push(<Valvula key={'f' + id} p={p} d={pc.d} r={r} tipo={n.valvula || 'alavanca'} />);
-      else if (pc.k === 'valvFim') els.push(<Valvula key={'f' + id} p={at(pc.d, r * 3.4)} d={pc.d} r={r} tipo={n.valvula || 'alavanca'} />);
+      else if (pc.k === 'valvFim') els.push(<Valvula key={'f' + id} p={at(pc.d, r * VALV_L)} d={pc.d} r={r} tipo={n.valvula || 'alavanca'} />);
       else if (pc.k === 'tampao') els.push(<Plugue key={'f' + id} p={p} d={pc.d} r={r} mat={matConex === 'latao' ? 'ferro' : matConex} />);
       else if (pc.k === 'ponto') {
         const r = rPt;
@@ -352,7 +352,7 @@ export function Rede({ model: model0, pontos, pos, T, sel, fontScale = 1, mostra
         const regP = regulaPonto(n, ZP.porNo[id]);
         // montagem real: as peças rosqueadas uma na outra (só um filete de rosca aparente entre elas); os números identificam cada peça
         const G = r * 0.35;
-        const vc = atV(dV, G + r * 3.4), fimV = comValv ? G + r * 6.8 : 0;
+        const vc = atV(dV, G + r * VALV_L), fimV = comValv ? G + r * VALV_L * 2 : 0;
         const regC = fimV + G + r * 3.4, saidaV = atV(dV, (regP ? regC + r * 3.6 : fimV) + (comFlex ? r * 0.8 : 0));
         if (regP || comFlex) els.push(<Tubo key={'nip' + id} a={atV(dV, fimV - r * 0.4)} b={saidaV} r={r * 0.55} mat="ferro" />);
         if (regP) {

@@ -212,40 +212,41 @@ export function Plugue({ p, d, r, mat = 'ferro' }) {
 
 // Válvula esférica (alavanca ou borboleta) ao longo do eixo d, centrada em p
 // Válvula P13: a rosca macho entra na conexão (cotovelo/luva) e o sextavado fica para fora, com a boca de saída
+export const VALV_L = 2.6; // meio comprimento da válvula em raios do tubo (peça discreta, proporcional ao tubo)
 export function ValvulaP13({ p, d, r }) {
-  const L = r * 3.4, at = (k) => add(p, mul(pj(d), k * L));
+  const L = r * VALV_L, at = (k) => add(p, mul(pj(d), k * L));
   const els = [];
   els.push(<Tubo key="corpo" a={at(-0.95)} b={at(0.4)} r={r * 1.22} mat="latao" pontas="butt" />);
   for (let i = 0; i < 6; i++) els.push(<Anel key={'f' + i} p={at(-0.85 + i * 0.2)} d={d} r={r * 1.34} mat="latao" larg={r * 0.22} />);
-  els.push(<Anel key="sext" p={at(0.62)} d={d} r={r * 1.95} mat="latao" larg={r * 1.7} />);
+  els.push(<Anel key="sext" p={at(0.62)} d={d} r={r * 1.55} mat="latao" larg={r * 1.2} />);
   const bo = at(0.92), q = pj(d);
   els.push(<ellipse key="boca" cx={bo[0]} cy={bo[1]} rx={r * 0.95} ry={r * 0.62} transform={`rotate(${(Math.atan2(q[1], q[0]) * 180) / Math.PI + 90} ${bo[0]} ${bo[1]})`} fill="#3b2a10" stroke="#6e4f0e" strokeWidth="0.6" />);
   return <g>{els}</g>;
 }
 export function Valvula({ p, d, r, tipo = 'alavanca', punho = 'vermelho' }) {
   if (tipo === 'p13') return <ValvulaP13 p={p} d={d} r={r} />;
-  const L = r * 3.4;
+  const L = r * VALV_L;
   const a = add(p, mul(pj(d), -L)), b = add(p, mul(pj(d), L));
   const up = Math.abs(d[2]) > 0.5 ? [0, -1, 0] : [0, 0, 1];
   const lado = Math.abs(d[0]) > 0.5 ? [0, 1, 0] : [1, 0, 0];
-  const topo = add(p, mul(pj(up), r * 2.3));
+  const topo = add(p, mul(pj(up), r * 1.7));
   const W = 1.2247 * r;
   const els = [];
-  els.push(<Tubo key="corpo" a={a} b={b} r={r * 1.35} mat="latao" pontas="butt" />);
-  els.push(<Anel key="n1" p={add(p, mul(pj(d), -L * 0.82))} d={d} r={r * 1.7} mat="latao" larg={r * 1.3} />);
-  els.push(<Anel key="n2" p={add(p, mul(pj(d), L * 0.82))} d={d} r={r * 1.7} mat="latao" larg={r * 1.3} />);
-  els.push(<ellipse key="esf" cx={f1(p[0])} cy={f1(p[1])} rx={f1(W * 2.05)} ry={f1(W * 1.85)} fill="url(#gr-latao)" stroke={MAT.latao[0]} strokeWidth="0.8" />);
-  els.push(<Tubo key="haste" a={p} b={topo} r={r * 0.55} mat="ferro" pontas="butt" />);
-  els.push(<Anel key="porca" p={topo} d={up} r={r * 0.95} mat="ferro" larg={r * 0.6} />);
+  els.push(<Tubo key="corpo" a={a} b={b} r={r * 1.12} mat="latao" pontas="butt" />);
+  els.push(<Anel key="n1" p={add(p, mul(pj(d), -L * 0.8))} d={d} r={r * 1.32} mat="latao" larg={r * 0.9} />);
+  els.push(<Anel key="n2" p={add(p, mul(pj(d), L * 0.8))} d={d} r={r * 1.32} mat="latao" larg={r * 0.9} />);
+  els.push(<ellipse key="esf" cx={f1(p[0])} cy={f1(p[1])} rx={f1(W * 1.4)} ry={f1(W * 1.25)} fill="url(#gr-latao)" stroke={MAT.latao[0]} strokeWidth="0.8" />);
+  els.push(<Tubo key="haste" a={p} b={topo} r={r * 0.42} mat="ferro" pontas="butt" />);
+  els.push(<Anel key="porca" p={topo} d={up} r={r * 0.7} mat="ferro" larg={r * 0.45} />);
   if (tipo === 'borboleta') {
     const w1 = add(topo, mul(pj(lado), r * 2.4)), w2 = add(topo, mul(pj(lado), -r * 2.4));
     els.push(<g key="borb"><Tubo a={w2} b={w1} r={r * 0.75} mat="vermelho" /><ellipse cx={f1(w1[0])} cy={f1(w1[1])} rx={f1(W * 1.3)} ry={f1(W * 0.95)} fill="url(#gr-vermelho)" stroke={MAT.vermelho[0]} strokeWidth="0.6" /><ellipse cx={f1(w2[0])} cy={f1(w2[1])} rx={f1(W * 1.3)} ry={f1(W * 0.95)} fill="url(#gr-vermelho)" stroke={MAT.vermelho[0]} strokeWidth="0.6" /></g>);
   } else {
     // alavanca ao longo do tubo (posição aberta), com punho plástico vermelho
     const ext = d.map((v, i) => v * 0.85 + lado[i] * 0.15);
-    const meio = add(topo, mul(pj(ext), r * 3.2)), fim = add(topo, mul(pj(ext), r * 7.2));
-    els.push(<Tubo key="al" a={topo} b={meio} r={r * 0.5} mat="inox" pontas="round" />);
-    els.push(<Tubo key="pu" a={meio} b={fim} r={r * 0.78} mat={punho} pontas="round" />);
+    const meio = add(topo, mul(pj(ext), r * 2.1)), fim = add(topo, mul(pj(ext), r * 4.6));
+    els.push(<Tubo key="al" a={topo} b={meio} r={r * 0.36} mat="inox" pontas="round" />);
+    els.push(<Tubo key="pu" a={meio} b={fim} r={r * 0.55} mat={punho} pontas="round" />);
   }
   return <g>{els}</g>;
 }
