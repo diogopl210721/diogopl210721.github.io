@@ -65,7 +65,7 @@ function digits(s) { return String(s ?? "").replace(/\D/g, ""); }
 function mesKey(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 function mesNome(k) { const [y, m] = k.split("-"); return MESES[+m - 1] + " " + y; }
-function fmtData(d) { if (!d) return "—"; d = new Date(d); return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" }); }
+function fmtData(d) { if (!d) return "—"; d = new Date(typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d + "T12:00" : d); return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" }); }
 function fmtDH(d) { if (!d) return "—"; d = new Date(d); return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
 function toast(msg, ms = 2600) {
   document.querySelectorAll(".toast").forEach(x => x.remove());
@@ -154,6 +154,7 @@ async function carregar() {
   S.visitas = {}; (d.visitas || []).forEach(v => S.visitas[v.numero] = v);
   S.config = d.config || {};
   S.medidores = d.medidores || [];
+  S.totvs = d.totvs || {};
 }
 async function iniciar() {
   document.getElementById("login").classList.add("hidden");
@@ -751,15 +752,39 @@ function buscarEndereco(q) {
 function limparEnd(q) {
   return q.replace(/^\s*(tua|ria|rus|ru|r\.?|r)\s+/i, "Rua ").replace(/^\s*(av|av\.)\s+/i, "Avenida ").replace(/\s+/g, " ").trim();
 }
+function _lev(a, b) {
+  const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
+function semelhanca(digitado, achado) { // fração das palavras digitadas que batem (com até 2 letras de diferença)
+  const tk = t => norm(t).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !/^(rua|avenida|travessa|alameda|de|da|do|das|dos)$/.test(w));
+  const A = tk(digitado), B = tk(achado); if (!A.length || !B.length) return 0;
+  return A.filter(w => B.some(v => _lev(w, v) <= (w.length >= 6 ? 2 : 1))).length / A.length;
+}
 async function buscaNominatim(q) {
   const tenta = async t => {
+    if (buscaNominatim._ult) { const esp = 1050 - (Date.now() - buscaNominatim._ult); if (esp > 0) await new Promise(r => setTimeout(r, esp)); } // limite: 1 consulta/s
+    buscaNominatim._ult = Date.now();
     try {
       const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=6&countrycodes=br&viewbox=-50.2,-24.9,-48.6,-26.0&q=" + encodeURIComponent(t), { headers: { "Accept-Language": "pt-BR" } });
       return (await r.json()).map(x => { const a = x.address || {}; return { ...rotuloEnd({ name: x.name, street: a.road, housenumber: a.house_number || (t.match(/\b\d{1,5}\b/) || [])[0], district: a.suburb || a.neighbourhood, city: a.city || a.town || a.village, state: a.state }), lat: +x.lat, lng: +x.lon }; });
     } catch (e) { return []; }
   };
   const q1 = limparEnd(q); let L = await tenta(q1);
-  if (!L.length) { const semNum = q1.replace(/,?\s*\b\d{1,5}\b/g, "").trim(); if (semNum !== q1 && semNum.length > 3) L = await tenta(semNum); }
+  const num = (q1.match(/\b\d{1,5}\b/) || [])[0];
+  const semNum = q1.replace(/,?\s*\b\d{1,5}\b/g, "").trim();
+  if (!L.length && semNum !== q1 && semNum.length > 3) L = await tenta(semNum);
+  if (!L.length) {
+    // tolerante a erro de digitação: busca pelas palavras mais marcantes e compara com o que foi digitado
+    const comuns = /^(rua|avenida|travessa|alameda|rodovia|estrada|praca|praça|de|da|do|das|dos|e)$/i;
+    const pal = semNum.split(/[\s,]+/).filter(w => w.length >= 4 && !comuns.test(w)).sort((a, b) => b.length - a.length).slice(0, 2);
+    const vistos = new Map();
+    for (const w of pal) for (const x of await tenta(w)) if (!vistos.has(x.texto)) vistos.set(x.texto, x);
+    L = [...vistos.values()].map(x => ({ x, sc: semelhanca(semNum, x.titulo) })).filter(o => o.sc >= 0.6).sort((a, b) => b.sc - a.sc).map(o => o.x);
+    if (num) L = L.map(x => /\d/.test(x.titulo) ? x : { ...x, titulo: x.titulo + ", " + num, texto: x.texto.replace(x.titulo, x.titulo + ", " + num) });
+  }
   return L;
 }
 async function usarLocalAtualBase() {
@@ -1527,7 +1552,9 @@ const MODELOS = {
 const MOD_GENERICO = [["l", "Motivo / descrição"], ["l", "O que foi feito"], ["t", "Ocorrência(s) / solicitação(ões) nº"], ["l", "Encaminhamento"]];
 function nomeSub(sub) { return String(sub || "").replace(/^\[[^\]]+\]\s*/, "").trim(); }
 function ehTransferencia(sub) { return norm(nomeSub(sub)) === "VISITA DE TRANSFERENCIA"; }
-function modeloDe(sub) { return ehTransferencia(sub) ? ROTEIRO_VISITA : ROTEIRO_SIMPLES; }
+const ROTEIRO_ANIV = [["t", "Preço atual (R$/kg)"], ["t", "IPCA 12 meses (%)"], ["s", "Reajustes de 2025/2026 já foram repassados?"]];
+function ehAniversario(sub) { return /ANIVERSARIO DE CONTRATO/.test(norm(nomeSub(sub))); }
+function modeloDe(sub) { return ehTransferencia(sub) ? ROTEIRO_VISITA : ehAniversario(sub) ? ROTEIRO_ANIV : ROTEIRO_SIMPLES; }
 function rotuloDepto(sub) { return ehTransferencia(sub) ? "Sobrenome ou departamento" : "Departamento/Cargo"; }
 function guiaDe(sub) { return S.guias[sub] || null; }
 function rascKey(numero, sub) { return "ocv_rasc_" + (numero || "lib_" + nomeSub(sub)); }
@@ -1556,18 +1583,13 @@ function vGuia() {
   const mod = modeloDe(sub);
   const r = rascLer(S.guiaNumero, sub);
   // pré-preenche contato a partir da última anotação / ficha
-  let pre = {};
-  if (o) {
-    const n = S.notas.find(x => x.numero === o.numero) || S.notas.find(x => x.chave_cliente === o.chave_cliente);
-    const c = cliente(o);
-    pre = { Contato: n?.recebido_por || (c.contato || "").split(" — ")[0] || "", "Sobrenome ou departamento": n?.cargo || (c.contato || "").split(" — ")[1] || "", Telefone: n?.telefone || c.telefone1 || "", "E-mail": c.email || "" };
-  }
+  const pre = o ? preGuia(o) : {};
   const val = k => r[k] ?? pre[k] ?? "";
   const ex = exemplosDe(sub);
   const temFotos = o && S.fotos.some(f => f.chave_cliente === o.chave_cliente);
   const campo = ([t, l], i) => {
     if (t === "br") return "";
-    if (t === "s" || t === "art") return `<div class="gq"><label>${esc(l)}</label><div class="seg sm">${["Sim", "Não"].map(v => `<button type="button" class="${val(l) === v ? "on" : ""}" onclick="guiaSet(${jsArg(l)},'${v}')">${v}</button>`).join("")}</div></div>`;
+    if (t === "s" || t === "art") return `<div class="gq"><label>${esc(l)}</label><div class="seg sm">${["Sim", "Não"].map(v => `<button type="button" class="${String(val(l)).startsWith(v) ? "on" : ""}" onclick="guiaSet(${jsArg(l)},'${v}')">${v}</button>`).join("")}</div></div>`;
     if (t === "l") return `<div class="gq full"><label>${esc(l)}</label><textarea class="input" rows="3" oninput="guiaSet(${jsArg(l)},this.value,true)">${esc(val(l))}</textarea></div>`;
     return `<div class="gq"><label>${esc(l)}</label><input class="input" value="${esc(val(l))}" oninput="guiaSet(${jsArg(l)},this.value,true)"></div>`;
   };
@@ -1582,10 +1604,11 @@ function vGuia() {
     <button class="lnk" style="margin-top:8px" onclick="editarGuia(${jsArg(sub)})">✏️ editar orientação</button>
   </details>
 
+  ${o ? cardTotvs(o) : ""}
   <div class="section-title">✍️ Montar texto de fechamento</div>
   <div class="card">
     <div class="gform">
-      ${["Contato", "Sobrenome ou departamento", "Telefone", "E-mail"].map((l, i) => campo(["t", l], "c" + i).replace(">Sobrenome ou departamento</label>", ">" + esc(rotuloDepto(sub)) + "</label>")).join("")}
+      ${(ehAniversario(sub) ? [] : ["Contato", "Sobrenome ou departamento", "Telefone", "E-mail"]).map((l, i) => campo(["t", l], "c" + i).replace(">Sobrenome ou departamento</label>", ">" + esc(rotuloDepto(sub)) + "</label>")).join("")}
       ${mod.map(campo).join("")}
       ${temFotos || r.__fotos ? `<label class="chk-line full"><input type="checkbox" ${r.__fotos === false ? "" : "checked"} onchange="guiaSet('__fotos',this.checked)"> Incluir “Fotos da visita em anexo.”</label>` : ""}
     </div>
@@ -1600,12 +1623,97 @@ function vGuia() {
     <p class="sub" style="margin:8px 0 0;font-size:12.5px">O que você preenche fica salvo neste aparelho até limpar.</p>
   </div>
 
+  ${o ? histCliente(o) : ""}
   ${ex.length ? `<div class="section-title">📄 Exemplos reais seus <span class="count">${ex.length}</span></div>
     ${ex.map(e => `<details class="card ex"><summary><b>${esc(cliente(e).nome)}</b> · fechada ${fmtData(e.fechamento)}</summary>
       <div class="sol" style="color:var(--ink);margin-top:8px">${esc(e.solucao)}</div>
       <button class="btn sm soft" style="margin-top:8px" onclick='copiar(${jsArg(e.solucao)})'>📋 Copiar exemplo</button></details>`).join("")}` : ""}`;
 }
+/* ---- histórico do cliente: outras ocorrências do mesmo cliente ---- */
+function histCliente(o) {
+  const L = S.ocs.filter(x => x.numero !== o.numero && (x.chave_cliente === o.chave_cliente || (o.cliente_codigo && x.cliente_codigo === o.cliente_codigo)))
+    .sort((a, b) => (b._ab || 0) - (a._ab || 0)).slice(0, 12);
+  if (!L.length) return `<div class="section-title">🕘 Histórico do cliente</div><div class="card"><span class="mu">Nenhuma outra ocorrência deste cliente no sistema.</span></div>`;
+  return `<div class="section-title">🕘 Histórico do cliente <span class="count">${L.length}</span></div>
+  <p class="sub" style="margin:-4px 0 8px">Use para responder coerente com o que já foi feito e combinado.</p>
+  ${L.map((x, i) => `<details class="card hc" ${i === 0 ? "open" : ""}><summary><b>${esc(subCurta(x.subclassificacao))}</b>
+      <span>Oc. ${x.numero} · aberta ${fmtData(x.abertura)}${isFin(x) ? ` · fechada ${fmtData(x.fechamento)}` : " · <em>em aberto</em>"}</span></summary>
+    ${x.solucao ? `<div class="sol" style="color:var(--ink);margin-top:8px;white-space:pre-wrap">${esc(x.solucao)}</div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn sm soft" onclick='copiar(${jsArg(x.solucao)})'>📋 Copiar</button>
+      <button class="btn sm soft" onclick='usarHist(${jsArg(x.solucao)})'>↪ Usar como base</button></div>` : `<div class="mu" style="margin-top:8px">Sem texto de solução.</div>`}
+  </details>`).join("")}`;
+}
+function usarHist(t) {
+  const el = document.getElementById("guiaTxt"); if (!el) return;
+  if (el.value.trim() && !confirm("Substituir o texto pronto pelo texto desta ocorrência anterior? Depois é só ajustar.")) return;
+  el.value = t; el.scrollIntoView({ behavior: "smooth", block: "center" }); toast("Texto anterior colocado — ajuste e salve", 3000);
+}
+/* ---- dados do TOTVS (puxados sob pedido e guardados no app) ---- */
+function totvsDe(o) { return (S.totvs || {})[o.chave_cliente] || null; }
+function fmtKg(n) { return n == null ? "" : Number(n).toLocaleString("pt-BR") + " kg"; }
+function fmtRs(n) { return n == null ? "" : "R$ " + Number(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 }); }
+function celular(t1, t2) { const cel = [t1, t2].find(t => /9\d{3}-?\d{4}\s*$/.test(String(t || "").replace(/\D(?=\d{4}$)/, "-")) && String(t || "").replace(/\D/g, "").length >= 11); return cel || t1 || t2 || ""; }
+function preGuia(o) {
+  const n = S.notas.find(x => x.numero === o.numero) || S.notas.find(x => x.chave_cliente === o.chave_cliente);
+  const c = cliente(o), t = totvsDe(o) || {}, ed = S.clientes[o.chave_cliente] || {};
+  const consumo = t.consumo_mes_kg != null ? `${fmtKg(t.consumo_mes_kg)}/mês (média desde ${fmtData(t.desde)})` : (t.fonte ? "Sem abastecimento nos últimos 4 meses" : "");
+  return {
+    Contato: n?.recebido_por || (c.contato || "").split(" — ")[0] || t.contato || "",
+    "Sobrenome ou departamento": n?.cargo || (c.contato || "").split(" — ")[1] || "",
+    Telefone: n?.telefone || celular(t.telefone, t.telefone2) || c.telefone1 || "",
+    "E-mail": c.email || t.email || "",
+    "Frequência cadastrada?": t.frequencia || "",
+    "Equipamentos de acordo com o contrato vigente?": t.equip_ok || "",
+    "Consumo mensal atual de acordo com o contrato vigente?": t.consumo_ok || "",
+    "Quais equipamentos disponíveis no cliente?": t.equipamentos || "",
+    "Equipamentos no cliente": t.equipamentos || "",
+    "Consumo atual": consumo,
+    "Preço anterior (R$/kg)": t.preco_kg != null ? fmtRs(t.preco_kg) : "",
+    "Preço atual (R$/kg)": t.preco_kg != null ? String(t.preco_kg.toFixed(2)).replace(".", ",") : "",
+    "Contrato nº": (t.contratos || []).map(x => x.numero).join(" / "),
+    "Laudo ART emitido?": ed.art || "",
+  };
+}
+function cardTotvs(o) {
+  const t = totvsDe(o), ed = S.clientes[o.chave_cliente] || {};
+  const art = ed.art;
+  const artHtml = `<div class="tv-art"><span>Laudo ART</span><div class="seg sm">${["Sim", "Não"].map(v => `<button type="button" class="${art === v ? "on" : ""}" onclick="salvarArt(S.ocs.find(x=>x.numero===${o.numero}),'${v}',true)">${v}</button>`).join("")}</div>${ed.art_em ? `<small>marcado em ${fmtData(ed.art_em)}</small>` : `<small>ainda não informado</small>`}</div>`;
+  if (!t) return `<div class="card tv-card"><b>📊 Dados do TOTVS</b><p class="sub" style="margin:4px 0 0">Ainda não puxados para este cliente. Peça ao Claude: “atualiza os dados do TOTVS das ocorrências”.</p>${artHtml}</div>`;
+  const ct = (t.contratos || []).map(x => `Nº ${x.numero} · ${fmtData(x.inicio)} a ${fmtData(x.fim)}`).join("<br>");
+  const lin = (k, v) => v ? `<div><span>${k}</span><b>${v}</b></div>` : "";
+  return `<div class="card tv-card"><div class="tv-h"><b>📊 Dados do TOTVS</b><small>consultado em ${fmtData(t.em || t.consultado_em)}</small></div>
+    <div class="tv-g">
+      ${lin("Contrato", ct)}
+      ${lin("Equipamentos", esc(t.equipamentos || ""))}
+      ${lin("Consumo médio", t.consumo_mes_kg != null ? fmtKg(t.consumo_mes_kg) + "/mês" : "<em class='tv-alerta'>sem abastecimento nos últimos 4 meses</em>")}
+      ${lin("Preço última NF", t.preco_kg != null ? fmtRs(t.preco_kg) + "/kg" : "")}
+      ${lin("Última entrega", t.ultima_entrega ? fmtData(t.ultima_entrega) + ` · ${t.entregas} entregas desde ${fmtData(t.desde)}` : "")}
+      ${lin("Frequência (histórico)", esc(t.frequencia || ""))}
+      ${lin("CNPJ/CPF", esc(t.cnpj || ""))}
+    </div>${artHtml}</div>`;
+}
+async function salvarArt(o, v, rerender) {
+  if (!o) return;
+  try {
+    const r = await rpc("ocv_salvar_art", { p_token: S.token, p_chave: o.chave_cliente, p_codigo: o.cliente_codigo || "", p_art: v });
+    if (!r.ok) throw new Error(r.erro);
+    S.clientes[o.chave_cliente] = { ...(S.clientes[o.chave_cliente] || {}), ...r.cliente };
+    if (rerender) { const rr = rascLer(S.guiaNumero, S.guiaSub); rr["Laudo ART emitido?"] = v; rr.__t = Date.now(); lsSet(rascKey(S.guiaNumero, S.guiaSub), JSON.stringify(rr)); const y = window.scrollY; render(); window.scrollTo(0, y); toast("ART salva no cliente ✓", 2000); }
+  } catch (e) { toast(e.message, 4000); }
+}
+function numBR(x) { const n = parseFloat(String(x || "").replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", ".")); return isNaN(n) ? null : n; }
+function textoAniversario(v) {
+  if (v["Reajustes de 2025/2026 já foram repassados?"] === "Sim")
+    return "Analisando o histórico de preços do cliente pude identificar que os reajustes de 2025/2026 foram todos repassados, sendo assim não sofreram renegociações. Diante disso não será aplicado reajuste de aniversário do contrato baseado na média do IPCA dos últimos 12 meses.";
+  const de = numBR(v["Preço atual (R$/kg)"]), ip = numBR(v["IPCA 12 meses (%)"]);
+  const para = de != null && ip != null ? Math.round(de * (1 + ip / 100) * 100) / 100 : null;
+  const f = n => n == null ? "" : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return "2.1 Além do disposto na clausula 2, anualmente, no mês de aniversário de contrato, o preço será automaticamente reajustado de acordo com a variação positiva do IPCA observada nos últimos doze meses, ou de outro índice que venha a substituí-lo.\n" +
+    "Diante disso o cliente sofrerá o reajuste conforme abaixo:\n" +
+    `DE: R$ ${f(de)}\nPARA: R$ ${f(para)}\nREAJUSTE: R$ ${para != null ? f(Math.round((para - de) * 100) / 100) : ""}`;
+}
 function montarTexto(sub, v, temFotos) {
+  if (ehAniversario(sub)) return textoAniversario(v);
   const linhas = [], completo = ROTEIROS_COMPLETOS.includes(modeloDe(sub));
   const val = x => (x == null ? "" : String(x).trim());
   const linha = (l, x) => /[?:]$/.test(l) ? `${l} ${val(x)}`.trimEnd() : `${l}: ${val(x)}`.trimEnd();
@@ -1626,9 +1734,9 @@ function guiaSet(k, v, digitando) {
   const r = rascLer(S.guiaNumero, S.guiaSub); r[k] = v; r.__t = Date.now(); lsSet(rascKey(S.guiaNumero, S.guiaSub), JSON.stringify(r));
   const o = S.guiaNumero ? S.ocs.find(x => x.numero === S.guiaNumero) : null;
   const temFotos = o && S.fotos.some(f => f.chave_cliente === o.chave_cliente);
+  if (o && (k === "Laudo ART emitido?")) salvarArt(o, v);
   if (digitando) {
-    const n = o ? (S.notas.find(x => x.numero === o.numero) || S.notas.find(x => x.chave_cliente === o.chave_cliente)) : null; const c = o ? cliente(o) : {};
-    const pre = o ? { Contato: n?.recebido_por || (c.contato || "").split(" — ")[0] || "", "Sobrenome ou departamento": n?.cargo || (c.contato || "").split(" — ")[1] || "", Telefone: n?.telefone || c.telefone1 || "" } : {};
+    const pre = o ? preGuia(o) : {};
     document.getElementById("guiaTxt").value = montarTexto(S.guiaSub, { ...pre, ...r }, temFotos);
   } else { const y = window.scrollY; render(); window.scrollTo(0, y); }
 }
