@@ -1689,10 +1689,10 @@ function preGuia(o) {
     "Nova I.E.": t.ie ? (/isent/i.test(t.ie) ? "Isento" : `A mesma (${t.ie})`) : "",
     "Endereço padrão ou entrega?": [t.entrega ? (/padr/i.test(t.entrega) ? "Padrão" : t.entrega.replace(/^ENTREGA\s*0*/i, "Entrega ")) : "", enderecoTexto(c)].filter(Boolean).join(" – "),
     "Preço Granel": t.preco_kg != null ? Number(t.preco_kg).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "",
-    "Preço Cilindro": t.fonte ? "Não há" : "",
+    "Preço Cilindro": t.preco_cilindro != null ? Number(t.preco_cilindro).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " (P-20)" : t.fonte ? "Não há" : "",
     "Condição de pagamento": t.cond_pag || "",
     "Consumo previsto (Granel) mensal": t.consumo_mes_kg != null ? fmtKg(t.consumo_mes_kg) + "/mês" : "",
-    "Qual consumo previsto (Cilindro) mensal": t.fonte ? "Não há" : "",
+    "Qual consumo previsto (Cilindro) mensal": t.consumo_cilindro || (t.fonte ? "Não há" : ""),
     "Vigência": vigenciaMeses(t) ? vigenciaMeses(t) + " meses" : "",
     "Equipamentos": t.equipamentos || "",
     "E-mail do novo proprietário que receberá o novo contrato": c.email || t.email || "",
@@ -1718,6 +1718,7 @@ function cardTotvs(o) {
       ${lin("Equipamentos", esc(t.equipamentos || ""))}
       ${lin("Consumo médio", t.consumo_mes_kg != null ? fmtKg(t.consumo_mes_kg) + "/mês" : "<em class='tv-alerta'>sem abastecimento nos últimos 4 meses</em>")}
       ${lin("Preço última NF", t.preco_kg != null ? fmtRs(t.preco_kg) + "/kg" : "")}
+      ${lin("Cilindro", t.preco_cilindro != null ? `${fmtRs(t.preco_cilindro)}/un${t.consumo_cilindro ? " · " + esc(t.consumo_cilindro) : ""}` : "")}
       ${lin("Última entrega", t.ultima_entrega ? fmtData(t.ultima_entrega) + ` · ${t.entregas} entregas desde ${fmtData(t.desde)}` : "")}
       ${lin("Frequência (histórico)", esc(t.frequencia || ""))}
       ${lin("CNPJ/CPF", esc(fmtDoc(t.cnpj || "")))}
