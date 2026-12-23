@@ -1554,12 +1554,23 @@ function nomeSub(sub) { return String(sub || "").replace(/^\[[^\]]+\]\s*/, "").t
 function ehTransferencia(sub) { return norm(nomeSub(sub)) === "VISITA DE TRANSFERENCIA"; }
 const ROTEIRO_ANIV = [["t", "Preço atual (R$/kg)"], ["t", "IPCA 12 meses (%)"], ["s", "Reajustes de 2025/2026 já foram repassados?"]];
 function ehAniversario(sub) { return /ANIVERSARIO DE CONTRATO/.test(norm(nomeSub(sub))); }
-function modeloDe(sub) { return ehTransferencia(sub) ? ROTEIRO_VISITA : ehAniversario(sub) ? ROTEIRO_ANIV : ROTEIRO_SIMPLES; }
+// Script de elaboração / aprovação / regularização de contrato (mesma ordem e rótulos usados no Salesforce)
+const ROTEIRO_CONTRATO = [["t", "Contato e departamento"], ["t", "Telefone"], ["t", "Contrato / Aditamento / Distrato"],
+  ["t", "Requisição ( ) Permanente ( )Provisório"], ["t", "Mesmo proprietário?(sim/não)"], ["t", "Novo CNPJ"], ["t", "Nova I.E."],
+  ["t", "Endereço padrão ou entrega?"], ["t", "Preço Granel"], ["t", "Preço Cilindro"], ["t", "Condição de pagamento"],
+  ["t", "Consumo previsto (Granel) mensal"], ["t", "Qual consumo previsto (Cilindro) mensal"], ["t", "Vigência"], ["l", "Equipamentos"],
+  ["t", "Quem será o responsável pelas NF's pendentes?"], ["t", "E-mail do novo proprietário que receberá o novo contrato"],
+  ["t", "Nome da Testemunha"], ["t", "E-mail da Testemunha"], ["t", "Nome do Responsável pela assinatura"], ["t", "E-mail do Responsável pela assinatura"],
+  ["l", "Observações", "opc"]];
+function ehContrato(sub) { return /ELABORACAO CONTRATO|APROVACAO CONTRATO|REGULARIZACAO CONTRATO|MEDIANTE A REG/.test(norm(nomeSub(sub))); }
+function modoContrato(sub) { return S.guiaModo === "contrato" || (S.guiaModo !== "normal" && ehContrato(sub)); }
+function semCabecalho(sub) { return ehAniversario(sub) || modoContrato(sub); }
+function modeloDe(sub) { return modoContrato(sub) ? ROTEIRO_CONTRATO : ehTransferencia(sub) ? ROTEIRO_VISITA : ehAniversario(sub) ? ROTEIRO_ANIV : ROTEIRO_SIMPLES; }
 function rotuloDepto(sub) { return ehTransferencia(sub) ? "Sobrenome ou departamento" : "Departamento/Cargo"; }
 function guiaDe(sub) { return S.guias[sub] || null; }
 function rascKey(numero, sub) { return "ocv_rasc_" + (numero || "lib_" + nomeSub(sub)); }
 function rascLer(numero, sub) { try { return JSON.parse(lsGet(rascKey(numero, sub)) || "{}"); } catch (e) { return {}; } }
-function abrirGuia(numero, sub) { go("guia", () => { S.guiaNumero = numero || null; S.guiaSub = sub || (S.ocs.find(o => o.numero === numero) || {}).subclassificacao; }); }
+function abrirGuia(numero, sub) { go("guia", () => { S.guiaModo = null; S.guiaNumero = numero || null; S.guiaSub = sub || (S.ocs.find(o => o.numero === numero) || {}).subclassificacao; }); }
 function exemplosDe(sub, max = 3) {
   return S.ocs.filter(o => o.subclassificacao === sub && isFin(o) && o.solucao && o.solucao.length > 120 && o.solucao.length < 1400)
     .sort((a, b) => (b._fe || 0) - (a._fe || 0)).slice(0, max);
@@ -1608,13 +1619,13 @@ function vGuia() {
   <div class="section-title">✍️ Montar texto de fechamento</div>
   <div class="card">
     <div class="gform">
-      ${(ehAniversario(sub) ? [] : ["Contato", "Sobrenome ou departamento", "Telefone", "E-mail"]).map((l, i) => campo(["t", l], "c" + i).replace(">Sobrenome ou departamento</label>", ">" + esc(rotuloDepto(sub)) + "</label>")).join("")}
+      ${(semCabecalho(sub) ? [] : ["Contato", "Sobrenome ou departamento", "Telefone", "E-mail"]).map((l, i) => campo(["t", l], "c" + i).replace(">Sobrenome ou departamento</label>", ">" + esc(rotuloDepto(sub)) + "</label>")).join("")}
       ${mod.map(campo).join("")}
       ${temFotos || r.__fotos ? `<label class="chk-line full"><input type="checkbox" ${r.__fotos === false ? "" : "checked"} onchange="guiaSet('__fotos',this.checked)"> Incluir “Fotos da visita em anexo.”</label>` : ""}
     </div>
     <div class="section-title">Texto pronto (pode ajustar antes de copiar)</div>
     ${(() => { const v = o && S.visitas[o.numero]; return v && v.texto ? `<div class="salvo">💾 Texto salvo no sistema em ${fmtDH(v.atualizado_em)}${v.visitada_em ? " · ✅ visitada" : ""} — aparece em qualquer aparelho</div>` : ""; })()}
-    <textarea class="input" id="guiaTxt" rows="10">${esc((() => { const v = o && S.visitas[o.numero]; const rascMaisNovo = r.__t && (!v || r.__t > Date.parse(v.atualizado_em)); return v && v.texto && !rascMaisNovo ? v.texto : montarTexto(sub, { ...pre, ...r }, temFotos); })())}</textarea>
+    <textarea class="input" id="guiaTxt" rows="10">${esc((() => { const v = o && S.visitas[o.numero]; const rascMaisNovo = r.__t && (!v || r.__t > Date.parse(v.atualizado_em)); return v && v.texto && !rascMaisNovo && !modoContrato(sub) ? v.texto : montarTexto(sub, { ...pre, ...r }, temFotos); })())}</textarea>
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
       <button class="btn" style="flex:1" onclick="copiar(document.getElementById('guiaTxt').value)">📋 Copiar texto</button>
       ${o && !isFin(o) ? `<button class="btn" style="flex:1 1 100%;background:var(--green)" onclick="salvarTextoGuia(${o.numero},document.getElementById('guiaTxt').value)">💾 Salvar texto</button>` : ""}
@@ -1672,8 +1683,28 @@ function preGuia(o) {
     "Preço atual (R$/kg)": t.preco_kg != null ? String(t.preco_kg.toFixed(2)).replace(".", ",") : "",
     "Contrato nº": (t.contratos || []).map(x => x.numero).join(" / "),
     "Laudo ART emitido?": ed.art || "",
+    // script de contrato
+    "Contato e departamento": [n?.recebido_por || (c.contato || "").split(" — ")[0] || t.contato || "", n?.cargo || ""].filter(Boolean).join(" – "),
+    "Novo CNPJ": t.cnpj ? `O mesmo (${fmtDoc(t.cnpj)})` : "",
+    "Nova I.E.": t.ie ? (/isent/i.test(t.ie) ? "Isento" : `A mesma (${t.ie})`) : "",
+    "Endereço padrão ou entrega?": [t.entrega ? (/padr/i.test(t.entrega) ? "Padrão" : t.entrega.replace(/^ENTREGA\s*0*/i, "Entrega ")) : "", enderecoTexto(c)].filter(Boolean).join(" – "),
+    "Preço Granel": t.preco_kg != null ? Number(t.preco_kg).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "",
+    "Preço Cilindro": t.fonte ? "Não há" : "",
+    "Condição de pagamento": t.cond_pag || "",
+    "Consumo previsto (Granel) mensal": t.consumo_mes_kg != null ? fmtKg(t.consumo_mes_kg) + "/mês" : "",
+    "Qual consumo previsto (Cilindro) mensal": t.fonte ? "Não há" : "",
+    "Vigência": vigenciaMeses(t) ? vigenciaMeses(t) + " meses" : "",
+    "Equipamentos": t.equipamentos || "",
+    "E-mail do novo proprietário que receberá o novo contrato": c.email || t.email || "",
+    "Quem será o responsável pelas NF's pendentes?": n?.recebido_por || (c.contato || "").split(" — ")[0] || t.contato || "",
+    "Nome do Responsável pela assinatura": n?.recebido_por || (c.contato || "").split(" — ")[0] || t.contato || "",
+    "Nome da Testemunha": "Jeferson",
+    "E-mail da Testemunha": "jeferson.kamura@consigaz.com.br",
+    "E-mail do Responsável pela assinatura": c.email || t.email || "",
   };
 }
+function fmtDoc(d) { const x = String(d || "").replace(/\D/g, ""); return x.length === 14 ? x.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : x.length === 11 ? x.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : d || ""; }
+function vigenciaMeses(t) { const c = (t.contratos || []).slice(-1)[0]; if (!c || !c.inicio || !c.fim) return 0; const a = new Date(c.inicio + "T12:00"), b = new Date(c.fim + "T12:00"); return Math.round(((b - a) / 86400000 + 1) / 30.44 / 12) * 12; }
 function cardTotvs(o) {
   const t = totvsDe(o), ed = S.clientes[o.chave_cliente] || {};
   const art = ed.art;
@@ -1689,8 +1720,11 @@ function cardTotvs(o) {
       ${lin("Preço última NF", t.preco_kg != null ? fmtRs(t.preco_kg) + "/kg" : "")}
       ${lin("Última entrega", t.ultima_entrega ? fmtData(t.ultima_entrega) + ` · ${t.entregas} entregas desde ${fmtData(t.desde)}` : "")}
       ${lin("Frequência (histórico)", esc(t.frequencia || ""))}
-      ${lin("CNPJ/CPF", esc(t.cnpj || ""))}
-    </div>${artHtml}</div>`;
+      ${lin("CNPJ/CPF", esc(fmtDoc(t.cnpj || "")))}
+      ${lin("I.E.", esc(t.ie || ""))}
+      ${lin("Cond. pagamento", esc(t.cond_pag || ""))}
+    </div>${t.obs_consumo ? `<p class="sub" style="margin:6px 0 0;font-size:12px">Consumo e frequência ${esc(t.obs_consumo)}.</p>` : ""}${artHtml}
+    <button class="btn ${modoContrato(o.subclassificacao) ? "" : "soft"} block" style="margin-top:12px" onclick="S.guiaModo=modoContrato(S.guiaSub)?'normal':'contrato';const y=window.scrollY;render();window.scrollTo(0,y)">📄 ${modoContrato(o.subclassificacao) ? "Voltar ao fechamento normal" : "Script de contrato (elaboração / aprovação)"}</button></div>`;
 }
 async function salvarArt(o, v, rerender) {
   if (!o) return;
@@ -1713,7 +1747,8 @@ function textoAniversario(v) {
     `DE: R$ ${f(de)}\nPARA: R$ ${f(para)}\nREAJUSTE: R$ ${para != null ? f(Math.round((para - de) * 100) / 100) : ""}`;
 }
 function montarTexto(sub, v, temFotos) {
-  if (ehAniversario(sub)) return textoAniversario(v);
+  if (ehAniversario(sub) && !modoContrato(sub)) return textoAniversario(v);
+  if (modoContrato(sub)) return ROTEIRO_CONTRATO.map(([t, l, opc]) => { const x = v[l] == null ? "" : String(v[l]).trim(); return opc && !x ? null : `${l}: ${x}`.trimEnd(); }).filter(x => x != null).join("\n");
   const linhas = [], completo = ROTEIROS_COMPLETOS.includes(modeloDe(sub));
   const val = x => (x == null ? "" : String(x).trim());
   const linha = (l, x) => /[?:]$/.test(l) ? `${l} ${val(x)}`.trimEnd() : `${l}: ${val(x)}`.trimEnd();
